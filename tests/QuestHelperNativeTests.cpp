@@ -852,6 +852,55 @@ int main(int argc,char** argv) {
             assert(botView.rows.size()==9 && botView.online==9 && buttonEnabled(helperWindow,BotWarpRow) && !buttonEnabled(helperWindow,BotWarpRow+2) && !buttonEnabled(helperWindow,BotWarpRow+3) && buttonEnabled(helperWindow,BotInfoRow+2));
             Wheel(helperWindow.native+4,nullptr,200,200,1);assert(helper.offset==1);helper.offset=0;PaintHelper(helperWindow);
             // Teleport asks for a fresh quote, then sends exactly what the dialog showed.
+            // ---- Filters, order and the name box ----
+            {   std::vector<bool> ime;BotTextInput=[](bool on){static_cast<void>(on);};
+                static std::vector<bool>* seen;seen=&ime;BotTextInput=[](bool on){seen->push_back(on);};
+                auto saved=botView.rows;auto paint=[&](const char* file){PaintHelper(helperWindow);if(file)Save(*helperWindow.image,directory/file);};
+                auto names=[&]{paint(nullptr);std::vector<std::wstring> v;for(int i:botView.shown)v.push_back(botView.rows[i].label);return v;};
+                const int jobs[]={112,312,212,322,2112,1412,0,512,422},levels[]={70,64,58,52,46,40,9,28,22};
+                for(int i=0;i<9;++i){botView.rows[i].max=jobs[i];botView.rows[i].min=levels[i];}
+                assert(names().size()==9 && names().front()==L"Taone9"); // strongest first
+                Click(helperWindow,BotSortLevel);assert(names().front()==L"MoonCat");Click(helperWindow,BotSortLevel);assert(names().front()==L"Taone9");
+                Click(helperWindow,BotSortJob);assert(names().front()==L"MoonCat" && names().back()==botView.rows[7].label);
+                Click(helperWindow,BotSortJob);assert(names().front()==botView.rows[7].label);
+                Click(helperWindow,BotSortLevel);assert(names().front()==L"Taone9" && !botView.sortJob);
+                Click(helperWindow,BotJobTab+2);assert((names()==std::vector<std::wstring>{L"Taone9",botView.rows[4].label})); // warrior and Aran
+                Click(helperWindow,BotJobTab+5);assert((names()==std::vector<std::wstring>{botView.rows[5].label,L"Okarin"})); // Night Walker and Shadower
+                Click(helperWindow,BotJobTab+1);assert((names()==std::vector<std::wstring>{L"MoonCat"}));
+                Click(helperWindow,BotJobTab);assert(names().size()==9);
+                // Levels are typed with plain keys; the input method stays off.
+                Click(helperWindow,BotLowBox);for(unsigned k:{'0','4','0'})assert(HelperKey(k));assert(botView.levels[0]==L"40");
+                Click(helperWindow,BotHighBox);for(unsigned k:{unsigned('5'),unsigned(VK_NUMPAD8)})assert(HelperKey(k));assert(botView.levels[1]==L"58" && names().size()==4 && ime.empty());
+                paint("maple-bots-levels.bmp");
+                assert(HelperKey(VK_BACK) && HelperKey(VK_BACK) && botView.levels[1].empty() && names().size()==6 && HelperKey(VK_ESCAPE) && !botView.focus);
+                Click(helperWindow,BotLowBox);HelperKey(VK_BACK);HelperKey(VK_BACK);assert(HelperKey(VK_RETURN) && names().size()==9);
+                // The name box: one letter at a time, any case, then an IME result.
+                void* input=helperWindow.native+4;auto type=[&](const std::string& s){for(char c:s){char one[2]={c,0};BotImeResult(input,nullptr,one);}};
+                type("x");assert(botView.search.empty()); // not focused
+                Click(helperWindow,BotNameBox);assert(ime==std::vector<bool>{true} && BotWindowKind(input,nullptr,reinterpret_cast<void*>(EditClass))==1);
+                type("oo\r");assert(botView.search==L"oo" && (names()==std::vector<std::wstring>{L"MoonCat"}));
+                assert(HelperKey('Q') && HelperKey(VK_BACK) && botView.search==L"o" && names().size()==3);HelperKey(VK_BACK);
+                auto native=[](const std::wstring& s){return NativeText(s);};
+                // A native ZList of three words, laid out as the client hands it over.
+                struct Item {char head[4];char* next;char gap[8];const char* text;};Item items[3]{};std::string words[]={native(L"月"),native(L"越"),native(L"约")};
+                for(int i=0;i<3;++i){items[i].text=words[i].c_str();items[i].next=i<2?reinterpret_cast<char*>(&items[i+1]):nullptr;}
+                struct {void* table;int gap,count;const char** head,**tail;} list3{nullptr,0,3,&items[0].text,&items[2].text};
+                static_assert(offsetof(Item,text)==16,"ZList block header");
+                BotImeComposing(input,nullptr,"yue",nullptr,0,3,&list3,0,9,0);
+                assert(botView.composing==L"yue" && botView.words.size()==3 && botView.words[0]==L"月");
+                assert(HelperKey(VK_BACK) && HelperKey(VK_ESCAPE) && botView.focus==1); // the IME owns the keys now
+                paint("maple-bots-ime.bmp");
+                auto quotes=helper.sequence;Click(helperWindow,BotWarpRow+1);assert(helper.sequence==quotes && !botView.focus && botView.words.empty() && ime.back()==false);
+                Click(helperWindow,BotNameBox);BotImeResult(input,nullptr,native(L"月下").c_str());
+                assert(botView.search==L"月下" && botView.composing.empty() && (names()==std::vector<std::wstring>{L"月下独酌"}));
+                paint("maple-bots-search.bmp");
+                Click(helperWindow,BotWarpRow+botView.shown[0]);assert(sentAction()==Profile && sentArg(8)==901);CloseBotAsk();helper.pending.clear();
+                Click(helperWindow,BotNameBox);type("zz");assert(names().empty() && !buttonEnabled(helperWindow,BotWarpRow));paint("maple-bots-none.bmp");
+                type(std::string(40,'z'));assert(botView.search.size()==12);
+                ime.clear();HideHelper();assert(ime==std::vector<bool>{false} && !botView.focus); // hotkeys work again
+                helper.page=BotsPage;BotsReset();assert(botView.search.empty() && !botView.job);Show(helperWindow);
+                botView.rows=saved;botView.loaded=true;helper.queue.clear();helper.pending.clear();helper.loading=false;paint(nullptr);
+            }
             Click(helperWindow,BotWarpRow+1);assert(sentAction()==Profile && sentArg(8)==901 && sentArg(12)==ProfilePlaceOnly && botView.waiting && !warpAskWindow.shown);
             MapleProtocol::Snapshot place;place.view=ProfileView;place.value=901;place.extra=104040000;place.meso=1284560;
             place.rows={{901,ProfilePlace,PlaceWarpable|PlaceOtherChannel,64,2,104040000,1500,L"月下独酌",L"射手训练场"},
@@ -899,7 +948,7 @@ int main(int argc,char** argv) {
             botView.waiting=0;botView.profile.flags=PlaceSelf;*reinterpret_cast<int*>(info+0x664)=901;assert(!PaintPlaceButton(0) && UserInfoHit(info,nullptr,210,387,nullptr)==1);
             BotsFieldChange();assert(!botView.profile.id && !warpAskWindow.shown);helper.pending.clear();
         }
-        puts("PASS bots: list, reasons, quoted teleport dialog, moved bot, info window name/look, map line and button on every page");
+        puts("PASS bots: job and level filters, both orders, typed and IME name search, list, reasons, quoted teleport dialog, moved bot, info window name/look, map line and button on every page");
     }
     // Verify writes into the ACTUAL v83 Canvas DLL, including tile boundaries.
     assert(SetCurrentDirectoryA(argv[1]));assert(SetDllDirectoryA(argv[1]));HMODULE pcom=LoadLibraryA("PCOM.dll");assert(pcom);

@@ -17,10 +17,144 @@ struct BotViewState {
     BotPlace profile;NativeLook look{};
     // Confirmation: the quote, the request being waited for and what went wrong.
     BotPlace ask;int waiting=0;DWORD waitingSince=0;bool confirming=false;std::wstring error;
+    // Filters and sorting are local to this view. job: 0 all, 1 beginner, 2..6 the five classes.
+    // focus: 0 none, 1 name, 2 lowest level, 3 highest level. shown holds indexes into rows.
+    std::wstring search,levels[2];int job=0,focus=0;bool sortJob=false,ascending=false;std::vector<int> shown;
+    // What the input method is composing for the name box, and the page of words it offers.
+    std::wstring composing;std::vector<std::wstring> words;int firstWord=0,chosenWord=0;
 };
 BotViewState botView;
 int BotsWaiting(){return botView.waiting;}
-void BotsReset(){botView.loaded=false;botView.rows.clear();botView.lastRefresh=GetTickCount();}
+
+// ---- Name box ---------------------------------------------------------------------------
+// The native edit control gets its text from CWndMan: while one has focus the DirectInput
+// keyboard is released, the IME is on, typed text and IME results arrive in OnIMEResult and
+// key messages are only passed on to a CCtrlEdit. The name box takes the same route.
+constexpr DWORD WndManInstance=0x00BEC20C,InputSystemInstance=0x00BEC33C,EditClass=0x00BED5EC,PlainImeResult=0x0042870C;
+void NativeTextInput(bool on) {
+    auto manager=*reinterpret_cast<unsigned char**>(WndManInstance);if(!manager)return;
+    auto keyboard=*reinterpret_cast<void**>(InputSystemInstance);void* own=helperWindow.native+4;
+    auto& focus=*reinterpret_cast<void**>(manager+0x88);
+    using Plain=void(__thiscall*)(void*);using Flag=void(__thiscall*)(void*,int);using Focus=void(__thiscall*)(void*,void*);
+    if(on && focus!=own)reinterpret_cast<Focus>(0x009E3264)(manager,own);
+    // An edit control that has just taken over already set all of this for itself.
+    if(!on && focus && focus!=own && (*reinterpret_cast<void***>(focus))[15]!=reinterpret_cast<void*>(PlainImeResult))return;
+    reinterpret_cast<Plain>(0x009E85E7)(manager); // drop an unfinished composition
+    reinterpret_cast<Flag>(0x009E85F3)(manager,on);
+    if(keyboard)reinterpret_cast<Flag>(0x0059A231)(keyboard,!on);
+}
+void (*BotTextInput)(bool)=NativeTextInput; // tests swap it out
+void BotFocus(int box) {
+    if(botView.focus==box)return;
+    bool was=botView.focus==1;botView.focus=box;botView.composing.clear();botView.words.clear();
+    if(was!=(box==1))BotTextInput(box==1);
+    HelperDirty();
+}
+bool BotTyping(){return botView.focus==1;}
+void BotsReset() {
+    BotFocus(0);botView.search.clear();botView.levels[0].clear();botView.levels[1].clear();botView.job=0;
+    botView.loaded=false;botView.rows.clear();botView.lastRefresh=GetTickCount();
+}
+// Reads the live IME as Unicode, so the system code page does not matter.
+std::wstring ImeText(DWORD part) {
+    if(!liveResources)return {};
+    auto manager=*reinterpret_cast<unsigned char**>(WndManInstance);HWND window=manager?*reinterpret_cast<HWND*>(manager+0xAC):nullptr;
+    HIMC ime=window?ImmGetContext(window):nullptr;if(!ime)return {};
+    std::wstring text;LONG bytes=ImmGetCompositionStringW(ime,part,nullptr,0);
+    if(bytes>0){text.resize(bytes/sizeof(wchar_t));ImmGetCompositionStringW(ime,part,&text[0],bytes);}
+    ImmReleaseContext(window,ime);return text;
+}
+std::vector<std::wstring> ImeWords(int first,int count) {
+    std::vector<std::wstring> words;if(!liveResources)return words;
+    auto manager=*reinterpret_cast<unsigned char**>(WndManInstance);HWND window=manager?*reinterpret_cast<HWND*>(manager+0xAC):nullptr;
+    HIMC ime=window?ImmGetContext(window):nullptr;if(!ime)return words;
+    DWORD size=ImmGetCandidateListW(ime,0,nullptr,0);
+    if(size>=sizeof(CANDIDATELIST)) {
+        std::vector<DWORD> buffer(size/sizeof(DWORD)+2);auto list=reinterpret_cast<CANDIDATELIST*>(buffer.data());
+        if(ImmGetCandidateListW(ime,0,list,size))
+            for(int i=first;i<first+count && i<int(list->dwCount);++i)
+                if(list->dwOffset[i]<size)words.push_back(reinterpret_cast<const wchar_t*>(reinterpret_cast<const char*>(list)+list->dwOffset[i]));
+    }
+    ImmReleaseContext(window,ime);return words;
+}
+std::wstring FromNative(const char* text) {
+    UINT page=Client::SwitchChinese?936:CP_ACP;int size=text?int(strlen(text)):0;
+    std::wstring out(MultiByteToWideChar(page,0,text,size,nullptr,0),L'\0');
+    if(!out.empty())MultiByteToWideChar(page,0,text,size,&out[0],int(out.size()));
+    return out;
+}
+void BotSearchChanged(){helper.offset=0;HelperDirty();}
+void BotText(const std::wstring& text) {
+    botView.composing.clear();botView.words.clear();
+    for(auto c:text)if(c>L' ' && c!=0x7F && botView.search.size()<12)botView.search+=c; // names have at most 12 letters
+    BotSearchChanged();
+}
+void __fastcall BotImeResult(void* input,void*,const char* text) {
+    if(input!=helperWindow.native+4 || !BotTyping() || !text)return;
+    bool typed=text[0] && !text[1] && static_cast<unsigned char>(text[0])<0x80; // one plain key, not an IME result
+    auto unicode=typed || !text[0]?std::wstring():ImeText(GCS_RESULTSTR);
+    BotText(unicode.empty()?FromNative(text):unicode);
+}
+// ZList<ZXString<char>>: the count at +8, the first item at +12; the block before an item links the next.
+void __fastcall BotImeComposing(void* input,void*,const char* text,void*,unsigned,int,void* list,int first,int count,int chosen) {
+    if(input!=helperWindow.native+4 || !BotTyping())return;
+    auto unicode=text && text[0]?ImeText(GCS_COMPSTR):std::wstring();
+    botView.composing=unicode.empty()?FromNative(text):unicode;botView.words.clear();
+    int total=list?*reinterpret_cast<int*>(static_cast<char*>(list)+8):0;
+    if(total>0 && first>=0) {
+        total=(std::min)(total,10);botView.words=ImeWords(first,total);
+        if(botView.words.empty()) {
+            auto item=*reinterpret_cast<char**>(static_cast<char*>(list)+12);
+            for(int i=0;i<total && item;++i){botView.words.push_back(FromNative(*reinterpret_cast<char**>(item)));auto next=*reinterpret_cast<char**>(item-12);item=next?next+16:nullptr;}
+        }
+        botView.firstWord=first;botView.chosenWord=chosen;
+    }
+    HelperDirty();
+}
+int __fastcall BotWindowFocus(void* input,void*,int focused) {
+    if(!focused && input==helperWindow.native+4)BotFocus(0);
+    return reinterpret_cast<int(__thiscall*)(void*,int)>(0x009E0369)(input,focused);
+}
+int __fastcall BotWindowKind(void* input,void*,const void* type) {
+    if(input==helperWindow.native+4 && BotTyping() && type==reinterpret_cast<void*>(EditClass))return 1;
+    return reinterpret_cast<int(__thiscall*)(void*,const void*)>(0x0045A645)(input,type);
+}
+// Every key stays in the name box while it is open; its letters come through BotImeResult.
+bool BotsKey(unsigned key) {
+    if(!botView.focus)return false;
+    auto& text=BotTyping()?botView.search:botView.levels[botView.focus-2];
+    if(BotTyping() && !botView.composing.empty())return true; // the IME owns these keys
+    if(key==VK_RETURN || key==VK_ESCAPE){BotFocus(0);return true;}
+    if(key==VK_BACK){if(!text.empty()){text.pop_back();BotSearchChanged();}return true;}
+    if(BotTyping())return true;
+    int digit=key>='0' && key<='9'?int(key-'0'):key>=VK_NUMPAD0 && key<=VK_NUMPAD9?int(key-VK_NUMPAD0):-1;
+    if(digit>=0 && text.size()<3 && !(text.empty() && !digit)){text+=wchar_t(L'0'+digit);BotSearchChanged();}
+    return true;
+}
+
+// ---- Filter and order -------------------------------------------------------------------
+int BotJobGroup(int job){return job/100%10;} // 112, 1112 and 2112 are all warriors
+bool BotFiltered(){return botView.job || !botView.search.empty() || !botView.levels[0].empty() || !botView.levels[1].empty();}
+void ArrangeBots() {
+    auto lower=[](std::wstring s){for(auto& c:s)c=towlower(c);return s;};
+    auto wanted=lower(botView.search);int low=_wtoi(botView.levels[0].c_str()),high=botView.levels[1].empty()?INT_MAX:_wtoi(botView.levels[1].c_str());
+    botView.shown.clear();
+    for(int i=0;i<int(botView.rows.size());++i) {
+        const auto& r=botView.rows[i];
+        if(r.min<low || r.min>high || (botView.job && BotJobGroup(r.max)!=botView.job-1))continue;
+        if(!wanted.empty() && lower(r.label).find(wanted)==std::wstring::npos)continue;
+        botView.shown.push_back(i);
+    }
+    std::stable_sort(botView.shown.begin(),botView.shown.end(),[](int x,int y) {
+        const auto& a=botView.rows[x];const auto& b=botView.rows[y];
+        if(botView.sortJob) {
+            auto left=std::make_pair(BotJobGroup(a.max),a.max),right=std::make_pair(BotJobGroup(b.max),b.max);
+            if(left!=right)return botView.ascending?left<right:right<left;
+            return a.min>b.min; // the same job: strongest first either way
+        }
+        return botView.ascending?a.min<b.min:a.min>b.min;
+    });
+}
 
 void BotStatusError(const std::wstring& text) {
     // The native info window has no status line: the small dialog says what went wrong.
@@ -52,18 +186,64 @@ std::wstring ChannelText(int channel){return Format(Text(L"bvChannel"),std::to_w
 std::wstring BotPart(const MapleProtocol::Row& r,int part){return TalismanPart(r,part);}
 
 // ---- List page ------------------------------------------------------------------------
-void PaintBots(Window& w,HDC dc,int bottom) {
-    int top=110;
-    if(botView.rows.empty()) {
-        if(botView.loaded)TextBlock(dc,{14,top+6,HelperWidth-14,top+40},botView.note,Palette::Muted);
-        return;
+void BotInput(Window& w,HDC dc,int id,RECT box,int focus,const std::wstring& text,const wchar_t* hint) {
+    bool active=botView.focus==focus;Fill(dc,box,RGB(255,255,255));
+    {HBRUSH edge=CreateSolidBrush(active?Palette::SelectEdge:Palette::StripEdge);FrameRect(dc,&box,edge);DeleteObject(edge);}
+    w.buttons.push_back({box,id,Text(hint),true});
+    if(text.empty() && !active){Write(dc,{box.left+4,box.top,box.right-3,box.bottom},Text(hint),Palette::Faint);return;}
+    const std::wstring composing=active && focus==1?botView.composing:std::wstring();
+    // Long text keeps its end, where the caret is, in view.
+    std::wstring shown=text;int room=box.right-box.left-10;
+    while(!shown.empty() && TextWidth(dc,shown+composing)>room)shown.erase(0,1);
+    int x=box.left+4+TextWidth(dc,shown);Write(dc,{box.left+4,box.top,box.right-3,box.bottom},shown,Palette::Ink);
+    if(!composing.empty()) {
+        int width=(std::min)(TextWidth(dc,composing),int(box.right)-3-x);Write(dc,{x,box.top,box.right-3,box.bottom},composing,Palette::Blue);
+        Fill(dc,{x,box.bottom-3,x+width,box.bottom-2},Palette::Blue);x+=width;
     }
-    constexpr int RowHeight=38;int visible=(bottom-top)/RowHeight,maximum=(std::max)(0,int(botView.rows.size())-visible);
+    if(active && (GetTickCount()/500)%2==0)Fill(dc,{x+1,box.top+3,x+2,box.bottom-3},Palette::Ink);
+}
+void PaintBotTools(Window& w,HDC dc) {
+    const wchar_t* jobs[]={L"bvJobAll",L"bvJob0",L"bvJob1",L"bvJob2",L"bvJob3",L"bvJob4",L"bvJob5"};
+    for(int i=0;i<7;++i)DrawTab(w,dc,BotJobTab+i,{7+i*52,108,7+i*52+51,127},Text(jobs[i]),botView.job==i);
+    RedRule(dc,127);
+    constexpr int Top=132,Bottom=149;
+    BotInput(w,dc,BotNameBox,{10,Top,122,Bottom},1,botView.search,L"bvSearch");
+    Write(dc,{130,Top,156,Bottom},Text(L"bvLevel"),Palette::Muted);
+    BotInput(w,dc,BotLowBox,{158,Top,190,Bottom},2,botView.levels[0],L"bvLow");
+    Write(dc,{190,Top,200,Bottom},L"-",Palette::Muted,false,DT_CENTER|DT_SINGLELINE|DT_VCENTER|DT_NOPREFIX);
+    BotInput(w,dc,BotHighBox,{200,Top,232,Bottom},3,botView.levels[1],L"bvHigh");
+    auto order=[&](int id,int left,const wchar_t* label,bool chosen) {
+        CaptionButton(w,dc,id,{left,Top,left+62,Bottom},Text(label)+(chosen?botView.ascending?L" \x25B2":L" \x25BC":L""),true);
+    };
+    order(BotSortLevel,242,L"bvSortLevel",!botView.sortJob);order(BotSortJob,306,L"bvSortJob",botView.sortJob);
+}
+// The game draws no IME window of its own for this box: list the words under it.
+void PaintBotWords(HDC dc) {
+    if(!BotTyping() || botView.words.empty())return;
+    int width=60;std::vector<std::wstring> lines;
+    for(size_t i=0;i<botView.words.size();++i){lines.push_back(std::to_wstring((i+1)%10)+L" "+botView.words[i]);width=(std::max)(width,TextWidth(dc,lines.back())+14);}
+    width=(std::min)(width,HelperWidth-30);RECT box{10,150,10+width,150+int(lines.size())*17+4};
+    Fill(dc,box,RGB(255,255,255));{HBRUSH edge=CreateSolidBrush(Palette::SelectEdge);FrameRect(dc,&box,edge);DeleteObject(edge);}
+    for(int i=0;i<int(lines.size());++i) {
+        bool chosen=botView.firstWord+i==botView.chosenWord;RECT line{box.left+2,box.top+2+i*17,box.right-2,box.top+19+i*17};
+        if(chosen)Fill(dc,line,Palette::Blue);
+        Write(dc,{line.left+4,line.top,line.right,line.bottom},lines[i],chosen?RGB(255,255,255):Palette::Ink);
+    }
+}
+void PaintBotRows(Window& w,HDC dc,int bottom);
+void PaintBots(Window& w,HDC dc,int bottom){PaintBotTools(w,dc);PaintBotRows(w,dc,bottom);PaintBotWords(dc);}
+void PaintBotRows(Window& w,HDC dc,int bottom) {
+    int top=152;
+    if(botView.shown.empty()) {
+        if(botView.loaded)TextBlock(dc,{14,top+6,HelperWidth-14,top+40},botView.rows.empty()?botView.note:Text(L"bvNoMatch"),Palette::Muted);
+        helper.offset=0;return;
+    }
+    constexpr int RowHeight=38;int visible=(bottom-top)/RowHeight,maximum=(std::max)(0,int(botView.shown.size())-visible);
     helper.offset=(std::min)(helper.offset,maximum);
     constexpr int InfoLeft=HelperWidth-68,WarpLeft=InfoLeft-46,TextRight=WarpLeft-8;
     int y=top;
-    for(int i=helper.offset;i<int(botView.rows.size()) && i<helper.offset+visible;++i,y+=RowHeight) {
-        const auto& r=botView.rows[i];bool warpable=(r.flags&MapleProtocol::PlaceWarpable)!=0;
+    for(int at=helper.offset;at<int(botView.shown.size()) && at<helper.offset+visible;++at,y+=RowHeight) {
+        int i=botView.shown[at];const auto& r=botView.rows[i];bool warpable=(r.flags&MapleProtocol::PlaceWarpable)!=0;
         Write(dc,{12,y+4,96,y+18},r.label,Palette::Ink);
         Write(dc,{98,y+4,140,y+18},L"Lv."+std::to_wstring(r.min),Palette::Blue);
         Write(dc,{142,y+4,TextRight-44,y+18},BotPart(r,0),Palette::Ink);
@@ -81,6 +261,13 @@ void PaintBots(Window& w,HDC dc,int bottom) {
     if(maximum>0)ScrollbarAt(w,dc,{HelperWidth-18,top,HelperWidth-6,bottom},helper.offset,maximum,(std::max)(1,visible),true,1,108);
 }
 bool BotClick(int id) {
+    if(id>=BotNameBox && id<=BotHighBox){BotFocus(id-BotNameBox+1);return true;}
+    if(id>=BotJobTab && id<BotJobTab+7){botView.job=id-BotJobTab;BotSearchChanged();return true;}
+    if(id==BotSortLevel || id==BotSortJob) {
+        // The first click picks a natural order, the next ones turn it around.
+        bool job=id==BotSortJob;botView.ascending=job==botView.sortJob?!botView.ascending:job;botView.sortJob=job;
+        BotSearchChanged();return true;
+    }
     int index=id>=BotInfoRow?id-BotInfoRow:id-BotWarpRow;
     if(id<BotWarpRow || id>=BotInfoRow+200 || index>=200)return false;
     if(index>=int(botView.rows.size()))return true;
