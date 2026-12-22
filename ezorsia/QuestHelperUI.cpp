@@ -2,6 +2,9 @@
 #include "QuestHelperUI.h"
 #include "QuestHelperProtocol.h"
 #include <oleauto.h>
+#include <imm.h>
+#include <climits>
+#pragma comment(lib,"imm32.lib")
 #include <algorithm>
 #include <array>
 #include <map>
@@ -1092,6 +1095,10 @@ void Show(Window& w) {
         w.inputMethods[0]=reinterpret_cast<void*>(Key);w.inputMethods[2]=reinterpret_cast<void*>(MouseButton);
         w.inputMethods[3]=reinterpret_cast<void*>(MouseMove);w.inputMethods[4]=reinterpret_cast<void*>(Wheel);
         w.inputMethods[5]=reinterpret_cast<void*>(MouseEnter);
+        if(w.kind==2) { // the bot list's name box takes text like a native edit control
+            w.inputMethods[1]=reinterpret_cast<void*>(BotWindowFocus);w.inputMethods[15]=reinterpret_cast<void*>(BotImeResult);
+            w.inputMethods[16]=reinterpret_cast<void*>(BotImeComposing);w.inputMethods[18]=reinterpret_cast<void*>(BotWindowKind);
+        }
         // CWndMan checks IUIMsgHandler::IsEnabled before changing input focus.
         w.inputMethods[8]=reinterpret_cast<void*>(InputEnabled);
         *reinterpret_cast<void***>(w.native)=w.mainMethods.data();*reinterpret_cast<void***>(w.native+4)=w.inputMethods.data();w.initialized=true;

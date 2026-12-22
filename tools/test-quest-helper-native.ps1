@@ -27,6 +27,12 @@ if([Convert]::ToHexString([byte[]](Read-ExecutableBytes 0x9e04c9 6)) -ne '33C039
 if([Convert]::ToHexString([byte[]](Read-ExecutableBytes 0x9e04ff 3)) -ne 'C20400'){throw 'Incorrect native InvalidateRect parameter count'}
 if([Convert]::ToHexString([byte[]](Read-ExecutableBytes 0x424717 4)) -ne '0FB7710C'){throw 'Incorrect native packet length field'}
 if([Convert]::ToHexString([byte[]](Read-ExecutableBytes 0x424710 3)) -ne '8B5114'){throw 'Incorrect native packet offset field'}
+# The bot list's name box follows the native edit control: focus, keyboard, IME and class check.
+foreach($entry in @(@(0x9e3264,'558BEC5153568B7508'),@(0x9e85e7,'6A006A046A15E867000000'),@(0x9e85f3,'837C2404005657'),@(0x59a231,'8B510885D2741F'),@(0x9e0369,'837C240400568BF1'),@(0x9e85d1,'8B8988000000'),@(0x9e85e1,'FF503C'),@(0x9e85ac,'FF5240'),@(0x9e7eb3,'68ECD5BE00FF5048'),@(0x42870c,'C20400'))){
+ if([Convert]::ToHexString([byte[]](Read-ExecutableBytes $entry[0] ($entry[1].Length/2))) -ne $entry[1]){throw ('Unsupported native text input at '+$entry[0].ToString('X'))}
+}
+$slots=@{1=0x9e0369;15=0x42870c;16=0x42870f;18=0x45a645}
+foreach($slot in $slots.Keys){if([BitConverter]::ToUInt32([byte[]](Read-ExecutableBytes (0xb3f02c+4*$slot) 4),0) -ne $slots[$slot]){throw 'Incorrect native input virtual slot'}}
 Write-Output 'PASS actual v83 executable: constructor/create/destroy/draw signatures, Draw slot 11 and one-argument ABI'
 $repo=Split-Path -Parent $PSScriptRoot
 $out=Join-Path $repo 'out\quest-helper-native'

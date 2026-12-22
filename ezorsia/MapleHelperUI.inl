@@ -13,6 +13,7 @@ enum HelperButton {HelperBack=3001,HelperWarp=3002,HelperRefresh=3003,HelperBorr
     BookExchangeButton=3012,BookDecomposeButton=3013,BookDecomposeAllButton=3014,BookTab=2300,
     BookMapsButton=3015,BookRouteButton=3016,BookWarpButton=3017,
     TgTryButton=3018,TgApplyButton=3019,TgRestoreButton=3020,TgTab=2400,TgBaseRow=4000,TgSourceRow=4500,BotWarpRow=5000,BotInfoRow=5200,
+    BotJobTab=5400,BotNameBox=5410,BotLowBox=5411,BotHighBox=5412,BotSortLevel=5413,BotSortJob=5414,
     HelperExpandAll=3021,HelperCollapseAll=3022,HelperAskYes=3023,HelperAskNo=3024,
     BoostStep=3100,BoostPreset=3110, // steps: 3100+2*slider (down) / +1 (up); presets 3110..3113
     HelperTile=1000,TalismanTile=1600,HelperTab=2000,HelperHubTab=2100,TalismanTab=2200};
@@ -58,6 +59,8 @@ bool InField();
 // The bot list, its teleport dialog and the character info window (BotViewUI.inl).
 int BotsWaiting();
 void BotsReset();
+void BotFocus(int box);
+bool BotsKey(unsigned key);
 // The salon window (SalonUI.inl) shares this request queue and these replies.
 void OpenSalon();
 void SalonOnCatalog(const MapleProtocol::Snapshot& s);
@@ -112,7 +115,7 @@ void RefreshHelperPage() {
 }
 void OpenHelperPage(int page) {
     if(!helper.enabled || !InField())return;
-    helper.page=page;helper.selected=-1;helper.offset=0;helper.status.clear();helper.ask=0;
+    BotFocus(0);helper.page=page;helper.selected=-1;helper.offset=0;helper.status.clear();helper.ask=0;
     if(page==TalismanPage){helper.talisman.clear();helper.talismanTab=0;helper.talismanSkill=0;helper.room.clear();}
     if(page==BoostPage){helper.boostPrices.clear();helper.room.clear();helper.dragSlider=-1;}
     if(page==TransmogPage){helper.tgBases.clear();helper.tgSources.clear();helper.tgTab=0;helper.tgBase=helper.tgSource=helper.tgRight=0;helper.tgArmed=helper.tgTrying=false;}
@@ -126,7 +129,7 @@ void HideHelper() {
     // A try-on only lives on this client. The hidden window gets no more updates to flush the
     // queue, so the real look is asked for straight away.
     if(helper.page==TransmogPage && helper.tgTrying){auto bytes=MapleProtocol::Request(MapleProtocol::TransmogTry,++helper.sequence,helper.tgBase,0);HelperSendNow(bytes);}
-    helper.tgTrying=false;helper.ask=0;
+    helper.tgTrying=false;helper.ask=0;BotFocus(0);
     Hide(helperWindow);helper.queue.clear();helper.loading=false;
     // The teleport dialog outlives this window and still needs its answer.
     for(auto it=helper.pending.begin();it!=helper.pending.end();)if(it->first==BotsWaiting())++it;else it=helper.pending.erase(it);
@@ -795,7 +798,8 @@ void PaintHelper(Window& w) {
         Figure(dc,14,262,78,Text(L"bkLine"),helper.bookLine);
     } else if(helper.page==BotsPage) {
         Write(dc,{22,39,262,53},Text(L"bvTitle"),Palette::OnBlue,true);
-        Figure(dc,14,136,60,Text(L"bvOnline"),std::to_wstring(botView.online));
+        ArrangeBots(); // for the count here and the rows below
+        Figure(dc,14,136,60,Text(L"bvOnline"),(BotFiltered()?std::to_wstring(botView.shown.size())+L" / ":L"")+std::to_wstring(botView.online));
         Figure(dc,140,262,60,Text(L"bvMyChannel"),botView.loaded?ChannelText(botView.channel):L"");
         Figure(dc,14,262,78,Text(L"mhMeso"),Amount(helper.meso));
     } else if(helper.page==BoostPage) {
@@ -901,6 +905,7 @@ void AddCustomFromInput() {
 // Digits, Backspace and Enter go to the map id box while it has focus; Escape releases it.
 bool HelperKey(unsigned key) {
     if(helper.ask){if(key==VK_RETURN){if(helper.ask!=1 || AskWarpReady())AnswerAsk(true);}else if(key==VK_ESCAPE)AnswerAsk(false);return true;}
+    if(helper.page==BotsPage && BotsKey(key))return true;
     if(helper.page!=TeleportPage || helper.category!=MapleProtocol::CustomMaps || !helper.inputFocus)return false;
     int digit=key>='0' && key<='9'?int(key-'0'):key>=VK_NUMPAD0 && key<=VK_NUMPAD9?int(key-VK_NUMPAD0):-1;
     if(digit>=0){if(helper.customInput.size()<9 && !(helper.customInput.empty() && digit==0))helper.customInput+=wchar_t(L'0'+digit);}
@@ -921,6 +926,10 @@ void HelperDrag(int x){if(helper.dragSlider>=0)SetBoost(helper.dragSlider,Slider
 void HelperRelease(){if(helper.dragSlider>=0){helper.dragSlider=-1;HelperDirty();}}
 void HelperClick(Window& w,int id) {
     if(id!=HelperInput && id!=HelperAddId)helper.inputFocus=false;
+    if(id<BotNameBox || id>BotHighBox) {
+        // The word list covers rows: a click there only closes it.
+        bool words=!botView.words.empty();BotFocus(0);if(words && id>=BotWarpRow && id<BotJobTab)return;
+    }
     if(id==1 || id==HelperClose){HideHelper();return;}
     if(id==HelperInput){helper.inputFocus=true;HelperDirty();return;}
     if(id==HelperAddHere){helper.status.clear();HelperRequest(MapleProtocol::CustomAdd,0);HelperDirty();return;}
@@ -1071,7 +1080,7 @@ void HelperRepeat(DWORD now) {
 void HelperUpdate() {
     if(!InField()){HideHelper();return;}
     DWORD now=GetTickCount();HelperFlush(now);HelperExpire(now);HelperRepeat(now);BotsUpdate(now);
-    if(helper.inputFocus && helper.page==TeleportPage)HelperDirty(); // blinking caret
+    if((helper.inputFocus && helper.page==TeleportPage) || botView.focus)HelperDirty(); // blinking caret
 }
 bool HelperReceive(const unsigned char* data,size_t size) {
     MapleProtocol::Snapshot s;if(!MapleProtocol::Parse(data,size,s))return true;
