@@ -56,12 +56,13 @@ void __fastcall FakeStatus(void*, void*, int id) {
     std::memset(windowStorage, 0, sizeof(windowStorage));
     *reinterpret_cast<DWORD*>(windowStorage) = 0x00B39BF8;
     SetSlideInfo(windowStorage, nullptr, 0, 255, 0, 707, 1159, 707, 1159, 707, 1159, 500, 0, 500);
-    Require(g_helpWindow == windowStorage && positionX == 595 && positionY == 1268, "resolution-relative popup position");
+    Require(g_helpWindow == windowStorage && positionX == 595 && positionY == 1242, "resolution-relative popup position");
     CreateSlide(windowStorage, nullptr, 93, 271, L"original", 10, 1, nullptr);
-    Require(popupHeight == 162, "popup height");
+    Require(popupHeight == 188, "popup height");
     const wchar_t* paths[] = {L"UI/HelpMenu.img/BtHelper", L"UI/HelpMenu.img/BtAuction",
-        L"UI/HelpMenu.img/BtQuestHelper", L"UI/HelpMenu.img/BtTeleport"};
-    for (int i = 0; i < 4; ++i) {
+        L"UI/HelpMenu.img/BtQuestHelper", L"UI/HelpMenu.img/BtTeleport",
+        L"UI/HelpMenu.img/BtBots"};
+    for (int i = 0; i < 5; ++i) {
         CreateButton(nullptr, nullptr, windowStorage, 1000 + i, 6, 24 + 26 * i, 0, nullptr);
         Require(controlY == 24 + 26 * i, "visible button moved");
         const wchar_t* path = nullptr;
@@ -71,21 +72,22 @@ void __fastcall FakeStatus(void*, void*, int id) {
     const wchar_t* path = nullptr;
     GetStringW(nullptr, nullptr, &path, 0x8BB);
     Require(wcscmp(path, L"native") == 0, "unused native resource was replaced");
-    CreateButton(nullptr, nullptr, windowStorage, 1004, 6, 128, 0, nullptr);
+    CreateButton(nullptr, nullptr, windowStorage, 1005, 6, 154, 0, nullptr);
     Require(controlY > 1440, "unused button remained visible");
-    MenuClick(windowStorage, nullptr, 1004);
+    MenuClick(windowStorage, nullptr, 1005);
     Require(modalResult == 0 && g_action == 0, "hidden native entry dispatched");
     if (scenario >= 1 && scenario <= 4) MenuClick(windowStorage, nullptr, 999 + scenario);
+    if (scenario == 9) MenuClick(windowStorage, nullptr, 1004);
     if (scenario == 5) MenuKey(windowStorage + 4, nullptr, VK_ESCAPE, 0);
     if (scenario == 6) {
         MenuKey(windowStorage + 4, nullptr, VK_DOWN, 0x80000000);
         Require(WindowInt(windowStorage, 0x118) == 0, "keyup changed selection");
-        for (int i = 1; i <= 4; ++i) {
+        for (int i = 1; i <= 5; ++i) {
             MenuKey(windowStorage + 4, nullptr, VK_DOWN, 0);
-            Require(WindowInt(windowStorage, 0x118) == i % 4, "down did not cycle all four entries");
+            Require(WindowInt(windowStorage, 0x118) == i % 5, "down did not cycle all five entries");
         }
         MenuKey(windowStorage + 4, nullptr, VK_UP, 0);
-        Require(WindowInt(windowStorage, 0x118) == 3, "up did not wrap to teleport");
+        Require(WindowInt(windowStorage, 0x118) == 4, "up did not wrap to bots");
         MenuKey(windowStorage + 4, nullptr, VK_SPACE, 0);
     }
     if (scenario == 7) {
@@ -95,15 +97,15 @@ void __fastcall FakeStatus(void*, void*, int id) {
         MenuKey(windowStorage + 4, nullptr, VK_RETURN, 0);
     }
     if (scenario == 8) {
-        WindowInt(windowStorage, 0x118) = 4;
+        WindowInt(windowStorage, 0x118) = 5;
         MenuKey(windowStorage + 4, nullptr, VK_RETURN, 0);
         Require(modalResult == 0 && g_action == 0, "invalid keyboard selection dispatched");
         WindowInt(windowStorage, 0x118) = -1;
         MenuKey(windowStorage + 4, nullptr, VK_TAB, 0);
         Require(WindowInt(windowStorage, 0x118) == 0, "tab did not recover initial selection");
-        for (int i = 1; i <= 4; ++i) {
+        for (int i = 1; i <= 5; ++i) {
             MenuKey(windowStorage + 4, nullptr, VK_TAB, 0);
-            Require(WindowInt(windowStorage, 0x118) == i % 4, "tab selected a hidden entry");
+            Require(WindowInt(windowStorage, 0x118) == i % 5, "tab selected a hidden entry");
         }
         MenuKey(windowStorage + 4, nullptr, VK_RETURN, 0);
     }
@@ -118,8 +120,8 @@ int main() {
         s_statusClick = FakeStatus; s_menuClick = FakeClick; s_slideInfo = FakeSlide;
         s_slideCreate = FakeCreate; s_buttonCreate = FakeButton;
         s_stringW = FakeString; s_assign = FakeAssign;
-        const unsigned char expectedActions[] = {1, 2, 0, 4, 0, 4, 0, 1};
-        for (scenario = 1; scenario <= 8; ++scenario) {
+        const unsigned char expectedActions[] = {1, 2, 0, 4, 0, 0, 0, 1, 0};
+        for (scenario = 1; scenario <= 9; ++scenario) {
             sent = 0; modalResult = 0; destroyed = false;
             StatusClick(nullptr, nullptr, 1001);
             Require(!g_helpMode && !g_helpWindow && !g_action, "stale menu state");
@@ -144,7 +146,7 @@ int main() {
         Require(wcscmp(path, L"native") == 0, "original Interface resource replaced");
         CreateButton(nullptr, nullptr, windowStorage, 1004, 6, 128, 0, nullptr);
         Require(controlY == 128, "original Interface button hidden");
-        SendAction(0); SendAction(5); SendAction(255);
+        SendAction(0); SendAction(6); SendAction(255);
         Require(sent == 0, "invalid action sent");
         failModal = true;
         try { StatusClick(nullptr, nullptr, 1001); } catch (const std::runtime_error&) { }
@@ -153,10 +155,12 @@ int main() {
         QuestHelperUI::helperReady = true; sent = 0;
         SendAction(1); Require(QuestHelperUI::helperOpened == 1 && QuestHelperUI::helperPage == 0 && sent == 0, "Maple Helper did not open natively");
         SendAction(4); Require(QuestHelperUI::helperOpened == 2 && QuestHelperUI::helperPage == 1 && sent == 0, "Universal Warp did not open natively");
+        SendAction(5); Require(QuestHelperUI::helperOpened == 3 && QuestHelperUI::helperPage == QuestHelperUI::BotListPage && sent == 0, "bot list did not open natively");
         QuestHelperUI::helperReady = false;
+        SendAction(5); Require(QuestHelperUI::helperOpened == 3 && sent == 0, "bot list opened before the server was ready");
         socket = nullptr; SendAction(1);
         Require(sent == 0, "request sent without a connected socket");
-        std::cout << "PASS help menu: four actions/resources, native ABI, cleanup before send, cancel, four-entry keyboard wrapping, native menu isolation, native Maple Helper pages, failure cleanup\n";
+        std::cout << "PASS help menu: five entries/resources, native ABI, cleanup before send, cancel, five-entry keyboard wrapping, native menu isolation, native Maple Helper pages, failure cleanup\n";
         return 0;
     } catch (const std::exception& error) {
         std::cerr << "FAIL help menu: " << error.what() << "\n"; return 1;

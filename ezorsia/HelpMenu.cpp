@@ -10,11 +10,12 @@ namespace {
 constexpr int kHelpButton = 1001;
 constexpr int kShortCutButton = 1007;
 constexpr int kNativeHeight = 271;
-constexpr int kEntryCount = 4;
-constexpr int kHelpHeight = 162;
+constexpr int kEntryCount = 5;
+constexpr int kHelpHeight = 188;
 constexpr const wchar_t* kButtonPaths[] = {
     L"UI/HelpMenu.img/BtHelper", L"UI/HelpMenu.img/BtAuction",
-    L"UI/HelpMenu.img/BtQuestHelper", L"UI/HelpMenu.img/BtTeleport"
+    L"UI/HelpMenu.img/BtQuestHelper", L"UI/HelpMenu.img/BtTeleport",
+    L"UI/HelpMenu.img/BtBots"
 };
 thread_local bool g_helpMode = false;
 thread_local void* g_helpWindow = nullptr;
@@ -58,6 +59,8 @@ void SendAction(unsigned char action) {
     if (action == 3) { if (QuestHelperUI::Enabled()) QuestHelperUI::Open(); return; }
     // Maple Helper and Universal Warp open natively once the server acknowledged the UI.
     if ((action == 1 || action == 4) && QuestHelperUI::HelperReady()) { QuestHelperUI::OpenHelper(action == 4 ? 1 : 0); return; }
+    // The bot list only exists natively; the server has no help menu action for it.
+    if (action == 5) { if (QuestHelperUI::HelperReady()) QuestHelperUI::OpenHelper(QuestHelperUI::BotListPage); return; }
     void* socket = *s_socket;
     if (!socket) return;
     unsigned char bytes[] = {0x02, 0x10, 0x01, action};
@@ -124,7 +127,7 @@ void __fastcall CreateButton(void* self, void* edx, void* parent, int id,
     int x, int y, int argument, void* params) {
     if (g_helpMode && parent == g_helpWindow && id >= 1000 + kEntryCount && id <= 1007) {
         // Native OnCreate/destruction/highlight logic requires all eight ZRefs.
-        // Initialize unused controls below the screen; only the first four can
+        // Initialize unused controls below the screen; only the first five can
         // receive mouse or keyboard input in this popup.
         y += 4096;
     }

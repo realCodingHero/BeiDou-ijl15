@@ -15,6 +15,7 @@ $entries = @(
     @{ Name = 'BtAuction'; Chinese = '拍卖行'; English = 'Auction'; Caption = 'AUCTION' }
     @{ Name = 'BtQuestHelper'; Chinese = '任务辅助'; English = 'Quests'; Caption = 'QUESTS' }
     @{ Name = 'BtTeleport'; Chinese = '超级传送'; English = 'Teleport'; Caption = 'TELEPORT' }
+    @{ Name = 'BtBots'; Chinese = '机器人查看'; English = 'Bots'; Caption = 'BOTS' }
 )
 $backgroundHeight = 32 + 26 * $entries.Count
 
