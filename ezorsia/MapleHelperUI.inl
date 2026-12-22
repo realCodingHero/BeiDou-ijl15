@@ -7,12 +7,12 @@
 // Quest/backgrnd3 (296x289): title, blue summary box, white body and button bar.
 constexpr Axis HelperX{150,150,175,175},HelperY{150,150,200,200};
 constexpr int HelperBodyBottom=366,HelperBar=376,HelperNpc=9900001,TalismanItem=2430034;
-enum HelperPage {HubPage=0,TeleportPage=1,PetPage=2,TalismanPage=3,BoostPage=4,BooksPage=5,TransmogPage=6};
+enum HelperPage {HubPage=0,TeleportPage=1,PetPage=2,TalismanPage=3,BoostPage=4,BooksPage=5,TransmogPage=6,BotsPage=QuestHelperUI::BotListPage};
 enum HelperButton {HelperBack=3001,HelperWarp=3002,HelperRefresh=3003,HelperBorrow=3004,HelperClose=3005,
     HelperRemove=3006,HelperAddHere=3007,HelperAddId=3008,HelperInput=3009,BoostConfirm=3010,BoostExit=3011,
     BookExchangeButton=3012,BookDecomposeButton=3013,BookDecomposeAllButton=3014,BookTab=2300,
     BookMapsButton=3015,BookRouteButton=3016,BookWarpButton=3017,
-    TgTryButton=3018,TgApplyButton=3019,TgRestoreButton=3020,TgTab=2400,TgBaseRow=4000,TgSourceRow=4500,
+    TgTryButton=3018,TgApplyButton=3019,TgRestoreButton=3020,TgTab=2400,TgBaseRow=4000,TgSourceRow=4500,BotWarpRow=5000,BotInfoRow=5200,
     HelperExpandAll=3021,HelperCollapseAll=3022,HelperAskYes=3023,HelperAskNo=3024,
     BoostStep=3100,BoostPreset=3110, // steps: 3100+2*slider (down) / +1 (up); presets 3110..3113
     HelperTile=1000,TalismanTile=1600,HelperTab=2000,HelperHubTab=2100,TalismanTab=2200};
@@ -55,6 +55,9 @@ struct HelperState {
 };
 HelperState helper;
 bool InField();
+// The bot list, its teleport dialog and the character info window (BotViewUI.inl).
+int BotsWaiting();
+void BotsReset();
 // The salon window (SalonUI.inl) shares this request queue and these replies.
 void OpenSalon();
 void SalonOnCatalog(const MapleProtocol::Snapshot& s);
@@ -99,6 +102,10 @@ void RefreshHelperPage() {
         else HelperRequest(MapleProtocol::Books);
         return;
     }
+    if(helper.page==BotsPage) {
+        if(helper.hub.empty())HelperRequest(MapleProtocol::Hub); // opened from the help menu: Back needs it
+        HelperRequest(MapleProtocol::Bots);return;
+    }
     HelperRequest(MapleProtocol::Hub);
     if(helper.page==TeleportPage)HelperRequest(MapleProtocol::Teleports,helper.category);
     else if(helper.page==PetPage)HelperRequest(MapleProtocol::Pet);
@@ -109,6 +116,7 @@ void OpenHelperPage(int page) {
     if(page==TalismanPage){helper.talisman.clear();helper.talismanTab=0;helper.talismanSkill=0;helper.room.clear();}
     if(page==BoostPage){helper.boostPrices.clear();helper.room.clear();helper.dragSlider=-1;}
     if(page==TransmogPage){helper.tgBases.clear();helper.tgSources.clear();helper.tgTab=0;helper.tgBase=helper.tgSource=helper.tgRight=0;helper.tgArmed=helper.tgTrying=false;}
+    if(page==BotsPage)BotsReset();
     helper.inputFocus=false;
     Show(helperWindow);RefreshHelperPage();HelperDirty();
 }
@@ -119,7 +127,9 @@ void HideHelper() {
     // queue, so the real look is asked for straight away.
     if(helper.page==TransmogPage && helper.tgTrying){auto bytes=MapleProtocol::Request(MapleProtocol::TransmogTry,++helper.sequence,helper.tgBase,0);HelperSendNow(bytes);}
     helper.tgTrying=false;helper.ask=0;
-    Hide(helperWindow);helper.queue.clear();helper.pending.clear();helper.loading=false;
+    Hide(helperWindow);helper.queue.clear();helper.loading=false;
+    // The teleport dialog outlives this window and still needs its answer.
+    for(auto it=helper.pending.begin();it!=helper.pending.end();)if(it->first==BotsWaiting())++it;else it=helper.pending.erase(it);
 }
 
 // ---- Drawing -----------------------------------------------------------------
@@ -130,6 +140,7 @@ std::wstring HelperTitle() {
     if(helper.page==BoostPage)return Text(L"bsTitle");
     if(helper.page==BooksPage)return Text(L"bkTitle");
     if(helper.page==TransmogPage)return Text(L"tgTitle");
+    if(helper.page==BotsPage)return Text(L"bvTitle");
     return helper.title.empty()?Text(L"mhTitle"):helper.title;
 }
 // A label/value pair inside the blue box: muted label, white figure.
@@ -746,6 +757,7 @@ void PaintBoost(Window& w,HDC dc) {
     right(280,mesos(charge),helper.meso<charge?Palette::Red:charge?Palette::Amber:Palette::Green,true);
     TextBlock(dc,{18,298,HelperWidth-18,344},Text(L"bsNote"),Palette::Muted);
 }
+#include "BotViewUI.inl"
 void PaintHelper(Window& w) {
     int width=HelperWidth,height=HelperHeight;
     if(!w.image || w.image->width!=width || w.image->height!=height)w.image=std::make_unique<Bitmap>(width,height);
@@ -781,6 +793,11 @@ void PaintHelper(Window& w) {
         Write(dc,{22,39,262,53},Text(L"bkHeadline"),Palette::OnBlue,true);
         Figure(dc,14,262,60,Text(L"bkBalance"),Amount(helper.bookPages));
         Figure(dc,14,262,78,Text(L"bkLine"),helper.bookLine);
+    } else if(helper.page==BotsPage) {
+        Write(dc,{22,39,262,53},Text(L"bvTitle"),Palette::OnBlue,true);
+        Figure(dc,14,136,60,Text(L"bvOnline"),std::to_wstring(botView.online));
+        Figure(dc,140,262,60,Text(L"bvMyChannel"),botView.loaded?ChannelText(botView.channel):L"");
+        Figure(dc,14,262,78,Text(L"mhMeso"),Amount(helper.meso));
     } else if(helper.page==BoostPage) {
         Write(dc,{22,39,262,53},Text(L"bsHeadline"),Palette::OnBlue,true);
         Figure(dc,14,262,60,Text(L"tmRoom"),helper.room.empty()?std::wstring():helper.room+L" \x00B7 "+Text(L"tmSolo"));
@@ -810,10 +827,11 @@ void PaintHelper(Window& w) {
     else if(helper.page==BoostPage)PaintBoost(w,dc);
     else if(helper.page==BooksPage){if(helper.bookView>0)PaintBookPlaces(w,dc,bottom);else PaintBooks(w,dc);}
     else if(helper.page==TransmogPage)PaintTransmog(w,dc);
+    else if(helper.page==BotsPage)PaintBots(w,dc,bottom);
     else PaintTalisman(w,dc);
     // One clipped line inside the white body (it ends at y=367, the button bar starts at 372).
     if(!helper.status.empty())Write(dc,{12,HelperBodyBottom-16,HelperWidth-14,HelperBodyBottom-2},helper.status,helper.statusColor);
-    else if(helper.loading)Write(dc,{12,HelperBodyBottom-16,HelperWidth-14,HelperBodyBottom-2},HelperLoadingText(),Palette::Faint);
+    else if(helper.loading && (helper.page!=BotsPage || !botView.loaded))Write(dc,{12,HelperBodyBottom-16,HelperWidth-14,HelperBodyBottom-2},HelperLoadingText(),Palette::Faint);
     else if(helper.page==BoostPage)Write(dc,{12,HelperBodyBottom-16,HelperWidth-14,HelperBodyBottom-2},Text(L"bsHint"),Palette::Faint);
     if(helper.page==BoostPage) {
         // Opened by the exit NPC: its own dialogue is one click away, there is no hub to go back to.
@@ -924,6 +942,7 @@ void HelperClick(Window& w,int id) {
     }
     if(id==BoostExit){if(!helper.loading){helper.status.clear();HelperRequest(MapleProtocol::BoostExit);HelperDirty();}return;}
     if(id>=100 && id<200){HelperScroll(w,id);return;}
+    if(BotClick(id))return;
     if(id>=TalismanTab && id<TalismanTab+3){helper.talismanTab=id-TalismanTab;HelperDirty();return;}
     if(id>=TgTab && id<TgTab+2) {
         if(helper.tgTab!=id-TgTab){TgStopTry();helper.tgTab=id-TgTab;helper.offset=0;helper.tgBase=helper.tgSource=0;helper.tgArmed=false;helper.tgSources.clear();helper.status.clear();HelperDirty();}
@@ -1011,6 +1030,7 @@ void HelperClick(Window& w,int id) {
             helper.selected=-1;helper.offset=0;
             if(r.id==MapleProtocol::SalonHubFeature){OpenSalon();return;}
             if(r.id==MapleProtocol::BooksHubFeature){OpenBooks();return;}
+            if(r.id==MapleProtocol::BotsHubFeature){OpenBots();return;}
             if(r.id==71){helper.page=TeleportPage;HelperRequest(MapleProtocol::Teleports,helper.category);}
             else{helper.page=PetPage;HelperRequest(MapleProtocol::Pet);}
         } else HelperRequest(MapleProtocol::Feature,r.id);
@@ -1036,7 +1056,7 @@ void HelperWheel(int delta) {
         int& value=helperWindow.hover>=TgSourceRow && helperWindow.hover<TgSourceRow+500?helper.tgRight:helper.offset;
         value=(std::max)(0,value+(delta>0?1:-1));HelperDirty();return;
     }
-    if(helper.page!=TeleportPage && helper.page!=BooksPage)return;
+    if(helper.page!=TeleportPage && helper.page!=BooksPage && helper.page!=BotsPage)return;
     // delta>0 scrolls down, like the quest list; painting clamps the bottom.
     helper.offset=(std::max)(0,helper.offset+(delta>0?1:-1));HelperDirty();
 }
@@ -1050,7 +1070,7 @@ void HelperRepeat(DWORD now) {
 }
 void HelperUpdate() {
     if(!InField()){HideHelper();return;}
-    DWORD now=GetTickCount();HelperFlush(now);HelperExpire(now);HelperRepeat(now);
+    DWORD now=GetTickCount();HelperFlush(now);HelperExpire(now);HelperRepeat(now);BotsUpdate(now);
     if(helper.inputFocus && helper.page==TeleportPage)HelperDirty(); // blinking caret
 }
 bool HelperReceive(const unsigned char* data,size_t size) {
@@ -1064,6 +1084,11 @@ bool HelperReceive(const unsigned char* data,size_t size) {
         return true;
     }
     if(s.view==MapleProtocol::TransmogLooksView){TransmogOnLooks(s);return true;}
+    // The info window opens right after this one, whatever happened to the list since.
+    if(s.view==MapleProtocol::ProfileView) {
+        helper.meso=s.meso;helper.pending.erase(s.sequence);helper.loading=!helper.pending.empty();
+        BotsOnProfile(s);HelperDirty();return true;
+    }
     // The server acknowledges each field's hello; until then the help menu keeps its old route.
     if(s.sequence==0){if(s.view==MapleProtocol::Done)helper.serverReady=true;return true;}
     auto found=helper.pending.find(s.sequence);if(found==helper.pending.end())return true;
@@ -1088,6 +1113,7 @@ bool HelperReceive(const unsigned char* data,size_t size) {
         case MapleProtocol::Done:
             // Scripts, shops and warps take over the screen; the helper steps aside.
             if(action==MapleProtocol::Feature || action==MapleProtocol::Warp || action==MapleProtocol::BookWarp || action==MapleProtocol::BoostExit){HideHelper();return true;}
+            if(action==MapleProtocol::BotWarp){CloseBotAsk();HideHelper();return true;}
             if(!s.message.empty())HelperStatus(s.message,Palette::Green);
             if(action==MapleProtocol::TransmogTry){helper.tgTrying=helper.tgTryPending;helper.tgTryPending=false;}
             if(action==MapleProtocol::CustomAdd || action==MapleProtocol::CustomRemove) {
@@ -1134,6 +1160,7 @@ bool HelperReceive(const unsigned char* data,size_t size) {
             if(!s.message.empty())HelperStatus(s.message,BookCount(MapleProtocol::BookOffer)?Palette::Green:Palette::Amber);
             break;
         }
+        case MapleProtocol::BotsView:BotsOnList(s);break;
         case MapleProtocol::SalonStateView:SalonOnState(s);break;
         case MapleProtocol::BoostView: {
             if(helper.page!=BoostPage)break;
@@ -1158,6 +1185,7 @@ bool HelperReceive(const unsigned char* data,size_t size) {
         }
         case MapleProtocol::Error:
             if(action>=MapleProtocol::SalonCatalog && action<=MapleProtocol::SalonTry){SalonOnError(s.message);break;}
+            if(action>=MapleProtocol::Bots && action<=MapleProtocol::Profile){BotsOnError(action,s);break;}
             HelperStatus(s.message,Palette::Red);
             if(action==MapleProtocol::Warp)HelperRequest(MapleProtocol::Teleports,helper.category);
             // A refused borrow may mean the counts changed: show the server's current state.

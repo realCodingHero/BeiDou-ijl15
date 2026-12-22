@@ -55,6 +55,7 @@ void Save(const Bitmap& b,const std::filesystem::path& path) {
 std::wstring Utf8(const std::string& bytes){if(bytes.empty())return L"";int size=MultiByteToWideChar(CP_UTF8,0,bytes.data(),int(bytes.size()),nullptr,0);std::wstring value(size,L'\0');MultiByteToWideChar(CP_UTF8,0,bytes.data(),int(bytes.size()),value.data(),size);return value;}
 std::wstring ReadText(const std::filesystem::path& path){std::ifstream file(path,std::ios::binary);assert(file.is_open());return Utf8(std::string((std::istreambuf_iterator<char>(file)),{}));}
 }
+static int presses=0;
 int main(int argc,char** argv) {
     setvbuf(stdout,nullptr,_IONBF,0);
     assert(argc==4);SetErrorMode(SEM_FAILCRITICALERRORS|SEM_NOGPFAULTERRORBOX);
@@ -832,6 +833,73 @@ int main(int argc,char** argv) {
             auto strayBytes=mwire(stray);MapleProtocol::Snapshot parsedStray;assert(!MapleProtocol::Parse(strayBytes.data(),strayBytes.size(),parsedStray));
         }
         puts("PASS transmog: craftsman-opened page, ore row, equip and look columns, speed-mismatch looks disabled, try-on and stop, confirmed transmog, restore tab with confirm, refused reload, close restores the try-on");
+        // ---- Bot list, teleport dialog and character info window, protocol version 7 ----
+        {   using namespace MapleProtocol;
+            auto sentAction=[&]{return int(sentNow.at(3));};
+            auto sentArg=[&](int at){int v=0;memcpy(&v,sentNow.data()+at,4);return v;};
+            auto wire=[&](MapleProtocol::Snapshot& s,int sequence){s.sequence=sequence;s.character=42;auto b=mwire(s);assert(QuestHelperUI::ReceiveHelper(b.data(),b.size()));};
+            helper.queue.clear();helper.pending.clear();helper.loading=false;helper.status.clear();
+            warpAskWindow.initialized=true;assert(warpAskWindow.kind==4 && WindowWidth(warpAskWindow)==BotAskWidth);
+            helper.page=BotsPage;helper.offset=0;BotsReset();Show(helperWindow);RefreshHelperPage();
+            assert(helperWindow.shown && sent(Bots)==0);
+            MapleProtocol::Snapshot list;list.view=BotsView;list.value=9;list.extra=1;list.meso=1284560;
+            const wchar_t* names[]={L"Taone9",L"月下独酌",L"小鱼干",L"Rivenna",L"阿布布",L"夜航船",L"MoonCat",L"糖醋里脊",L"Okarin"};
+            for(int i=0;i<9;++i)list.rows.push_back({900+i,1+(i==1),PlaceWarpable|(i==1?PlaceOtherChannel:0),70-i*6,112,104040000,i==0?0:1200+i*300,names[i],L"剑客\n射手训练场\n"});
+            list.rows[0].flags=PlaceWarpable|PlaceFreeMarket;list.rows[0].icon=910000003;list.rows[0].info=L"英雄\n自由市场<3>\n";
+            list.rows[2].flags=0;list.rows[2].cost=0;list.rows[2].icon=240040500;list.rows[2].info=L"火毒魔导师\n龙之巢穴入口\n未到访该地图";
+            list.rows[3].flags=PlaceSameMap;list.rows[3].cost=0;list.rows[3].info=L"神射手\n射手训练场\n就在当前地图";
+            respond(list);helper.queue.clear();helper.pending.clear();helper.loading=false;PaintHelper(helperWindow);Save(*helperWindow.image,directory/"maple-bots.bmp");
+            assert(botView.rows.size()==9 && botView.online==9 && buttonEnabled(helperWindow,BotWarpRow) && !buttonEnabled(helperWindow,BotWarpRow+2) && !buttonEnabled(helperWindow,BotWarpRow+3) && buttonEnabled(helperWindow,BotInfoRow+2));
+            Wheel(helperWindow.native+4,nullptr,200,200,1);assert(helper.offset==1);helper.offset=0;PaintHelper(helperWindow);
+            // Teleport asks for a fresh quote, then sends exactly what the dialog showed.
+            Click(helperWindow,BotWarpRow+1);assert(sentAction()==Profile && sentArg(8)==901 && sentArg(12)==ProfilePlaceOnly && botView.waiting && !warpAskWindow.shown);
+            MapleProtocol::Snapshot place;place.view=ProfileView;place.value=901;place.extra=104040000;place.meso=1284560;
+            place.rows={{901,ProfilePlace,PlaceWarpable|PlaceOtherChannel,64,2,104040000,1500,L"月下独酌",L"射手训练场"},
+                {0,ProfilePart,0,0,0,0,1,L"",L""},{1,ProfilePart,0,0,0,0,3,L"",L""},{2,ProfilePart,0,0,0,0,21000,L"",L""},{3,ProfilePart,0,0,0,0,31000,L"",L""},{4,ProfilePart,0,0,0,0,1702000,L"",L""},
+                {11,ProfileEquip,0,0,0,0,1302000,L"",L""},{5,ProfileCovered,0,0,0,0,1040002,L"",L""}};
+            wire(place,botView.waiting);assert(warpAskWindow.shown && !botView.waiting && botView.ask.map==104040000 && botView.ask.cost==1500 && !botView.profile.id);
+            PaintBotAsk(warpAskWindow);Save(*warpAskWindow.image,directory/"maple-bots-ask.bmp");
+            // The dialog survives the list being closed.
+            HideHelper();assert(warpAskWindow.shown);
+            BotAskKey(VK_RETURN);assert(sentAction()==BotWarp && sentArg(8)==901 && sentArg(12)==104040000 && sentArg(16)==1500 && botView.confirming);
+            auto count=helper.sequence;BotAskKey(VK_RETURN);assert(helper.sequence==count); // no double send
+            MapleProtocol::Snapshot moved;moved.view=Error;moved.value=BotWarp;moved.message=L"月下独酌 已移动到 魔法密林，请重新确认传送。";
+            wire(moved,botView.waiting);assert(warpAskWindow.shown && botView.error==moved.message && !BotAskReady());
+            PaintBotAsk(warpAskWindow);Save(*warpAskWindow.image,directory/"maple-bots-moved.bmp");
+            BotAskClick(HelperAskNo);assert(!warpAskWindow.shown && botView.error.empty());
+            // Not enough mesos: the dialog opens but cannot be confirmed.
+            AskBotWarp(901);place.meso=100;wire(place,botView.waiting);assert(warpAskWindow.shown && !BotAskReady());
+            place.meso=1284560;AskBotWarp(901);wire(place,botView.waiting);ConfirmBotWarp();
+            MapleProtocol::Snapshot gone;gone.view=Done;gone.value=BotWarp;wire(gone,botView.waiting);assert(!warpAskWindow.shown && !botView.waiting);
+            // The place that precedes CHAR_INFO is unsolicited and carries the look for other maps.
+            wire(place,0);assert(botView.profile.id==901 && !warpAskWindow.shown);
+            const auto& look=botView.look;assert(look.gender==1 && look.skin==3 && look.face==21000 && look.equips[0]==31000 && look.cashWeapon==1702000 && look.equips[11]==1302000 && look.covered[5]==1040002);
+            // Name and look are replaced only for the profiled character when it is not on this field.
+            static std::string setName;static const void* setLook;static bool here;here=false;OnField=[](int){return here;};
+            struct Native {static void __fastcall Set(void*,void*,int,const char* name,int,int,int,int,int,int,int){setName=name;}static int __fastcall Look(void*,void*,const void* l){setLook=l;return 1;}
+                static void __fastcall Button(void*,void*,unsigned,unsigned,int,int){++presses;}static int __fastcall Hit(void*,void*,int,int,void**){return 1;}};
+            userInfoSet=reinterpret_cast<UserInfoSetFn>(Native::Set);userInfoLook=reinterpret_cast<UserInfoLookFn>(Native::Look);
+            int own=0;UserInfoSet(nullptr,nullptr,901,"me",1,0,0,0,0,0,0);UserInfoLook(nullptr,nullptr,&own);assert(setName==NativeText(L"月下独酌") && setLook==&botView.look);
+            UserInfoSet(nullptr,nullptr,902,"other",1,0,0,0,0,0,0);UserInfoLook(nullptr,nullptr,&own);assert(setName=="other" && setLook==&own);
+            here=true;UserInfoSet(nullptr,nullptr,901,"seen",1,0,0,0,0,0,0);UserInfoLook(nullptr,nullptr,&own);assert(setName=="seen" && setLook==&own);
+            // The button follows the page and sends one quote request; elsewhere the native handler runs.
+            userInfoButton=reinterpret_cast<UserInfoButtonFn>(Native::Button);userInfoHit=reinterpret_cast<UserInfoHitFn>(Native::Hit);
+            alignas(8) static unsigned char info[0x800]{};*reinterpret_cast<int*>(info+0x664)=901;presses=0;
+            for(int page=0;page<4;++page) {
+                *reinterpret_cast<int*>(info+0x660)=page;int y=PlaceButtonTop(page)+5;botView.waiting=0;auto before=helper.sequence;
+                assert(UserInfoHit(info,nullptr,210,y,nullptr)==2 && UserInfoHit(info,nullptr,100,y,nullptr)==1);
+                UserInfoMouse(info+4,nullptr,WM_LBUTTONDOWN,0,210,y);UserInfoMouse(info+4,nullptr,WM_LBUTTONUP,0,210,y);
+                assert(helper.sequence==before+1 && sentAction()==Profile && sentArg(8)==901 && presses==0);
+                char name[32];sprintf_s(name,"userinfo-%d.bmp",page);auto back=Skin(PlaceBackground(page));
+                if(back){Bitmap composed(back->width,back->height);Sprite(composed,0,0,back);assert(PaintPlaceLine(page) && PaintPlaceButton(page));
+                    Sprite(composed,PlaceLeft,PlaceTop,placeLine.get());Sprite(composed,PlaceButtonLeft,PlaceButtonTop(page),placeButton.image.get());Save(composed,directory/name);}
+            }
+            UserInfoMouse(info+4,nullptr,WM_LBUTTONDOWN,0,20,20);assert(presses==1);
+            *reinterpret_cast<int*>(info+0x664)=77;assert(!PlaceShown(info) && UserInfoHit(info,nullptr,210,387,nullptr)==1); // someone else's window
+            botView.waiting=0;botView.profile.flags=PlaceSelf;*reinterpret_cast<int*>(info+0x664)=901;assert(!PaintPlaceButton(0) && UserInfoHit(info,nullptr,210,387,nullptr)==1);
+            BotsFieldChange();assert(!botView.profile.id && !warpAskWindow.shown);helper.pending.clear();
+        }
+        puts("PASS bots: list, reasons, quoted teleport dialog, moved bot, info window name/look, map line and button on every page");
     }
     // Verify writes into the ACTUAL v83 Canvas DLL, including tile boundaries.
     assert(SetCurrentDirectoryA(argv[1]));assert(SetDllDirectoryA(argv[1]));HMODULE pcom=LoadLibraryA("PCOM.dll");assert(pcom);
@@ -847,6 +915,12 @@ int main(int argc,char** argv) {
     void* raw=nullptr;HRESULT hr=Method<GetRaw>(canvas,0x34)(canvas,0,0,&raw);printf("raw canvas %08lx %p\n",hr,raw);
     if(raw){int pitch=0;VARIANT ptr{};hr=Method<Lock>(raw,0x1C)(raw,&pitch,&ptr);printf("lock %08lx pitch %d type %d ptr %08lx\n",hr,pitch,ptr.vt,ptr.lVal);if(SUCCEEDED(hr))Method<Unlock>(raw,0x20)(raw,nullptr);Method<Release>(raw,8)(raw);}
     assert(Upload(canvas,*mainWindow.image));
+    // A small strip at an offset, across a tile boundary, leaves its surroundings alone.
+    {   Bitmap strip(20,10);std::fill(strip.pixels,strip.pixels+200,0xFF123456);assert(UploadAt(canvas,strip,246,250));unsigned color=0;
+        for(POINT p:{POINT{246,250},POINT{265,259},POINT{255,255},POINT{256,256}}){assert(SUCCEEDED(Method<Pixel>(canvas,0x88)(canvas,p.x,p.y,&color)) && color==0xFF123456);}
+        for(POINT p:{POINT{245,250},POINT{266,259},POINT{250,249},POINT{250,260}}){assert(SUCCEEDED(Method<Pixel>(canvas,0x88)(canvas,p.x,p.y,&color)) && color==mainWindow.image->pixels[p.y*Width+p.x]);}
+        assert(Upload(canvas,*mainWindow.image));
+    }
     // Opaque points across tile boundaries (the frame corners are intentionally translucent).
     for(POINT p:{POINT{5,30},POINT{245,30},POINT{511,255},POINT{512,256},POINT{590,440}}){unsigned color=0;
         assert(SUCCEEDED(Method<Pixel>(canvas,0x88)(canvas,p.x,p.y,&color)));

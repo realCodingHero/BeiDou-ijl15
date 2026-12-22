@@ -15,7 +15,7 @@
 namespace {
 using QuestProtocol::Row;
 using QuestProtocol::Snapshot;
-constexpr int Width=600,Height=450,HelperWidth=380,HelperHeight=400;
+constexpr int Width=600,Height=450,HelperWidth=380,HelperHeight=400,BotAskWidth=300,BotAskHeight=166;
 constexpr int ServerPageSize=50,ListViewportTop=68,ListViewportBottom=416;
 constexpr DWORD DrawerDuration=200;
 constexpr GUID CanvasGuid={0x7600dc6c,0x9328,0x4bff,{0x96,0x24,0x5b,0x0f,0x5c,0x01,0x17,0x9e}};
@@ -89,7 +89,7 @@ struct Window {
     std::array<void*,13> mainMethods{};
     std::array<void*,19> inputMethods{};
     void* referenceDestructor=nullptr;
-    int kind=0; // 0 quest helper, 1 its confirmation, 2 Maple Helper, 3 salon
+    int kind=0; // 0 quest helper, 1 its confirmation, 2 Maple Helper, 3 salon, 4 its teleport confirmation
     bool initialized=false,shown=false,modal=false,collapsed=true,positioned=false;
     int x=0,y=0,dragScroll=-1,dragStart=0,dragValue=0;
     int hover=-1,pressed=-1;bool mouseDown=false;
@@ -101,15 +101,15 @@ struct Window {
     std::vector<Scrollbar> scrollbars;
     std::unique_ptr<Bitmap> image;
 };
-Window mainWindow,confirmWindow,helperWindow,salonWindow;
+Window mainWindow,confirmWindow,helperWindow,salonWindow,warpAskWindow;
 Request quotedRequest{};
 bool confirming=false;
-int WindowWidth(const Window& w){if(w.kind==3)return Width;if(w.kind==2)return HelperWidth;return w.modal?350:(w.collapsed && !w.animating)?250:Width;}
-int VisibleWidth(const Window& w){if(w.kind==3)return Width;if(w.kind==2)return HelperWidth;return w.modal?350:250+w.drawer;}
-int WindowHeight(const Window& w){return w.kind==3?Height:w.kind==2?HelperHeight:w.modal?245:Height;}
+int WindowWidth(const Window& w){if(w.kind==4)return BotAskWidth;if(w.kind==3)return Width;if(w.kind==2)return HelperWidth;return w.modal?350:(w.collapsed && !w.animating)?250:Width;}
+int VisibleWidth(const Window& w){if(w.kind==4)return BotAskWidth;if(w.kind==3)return Width;if(w.kind==2)return HelperWidth;return w.modal?350:250+w.drawer;}
+int WindowHeight(const Window& w){return w.kind==4?BotAskHeight:w.kind==3?Height:w.kind==2?HelperHeight:w.modal?245:Height;}
 bool Blocked(const Window& w){return w.kind!=2 && !w.modal && confirmWindow.shown;}
 Window* Find(void* self,bool input=false) {
-    for(auto* w:{&mainWindow,&confirmWindow,&helperWindow,&salonWindow})if(self==w->native+(input?4:0))return w;
+    for(auto* w:{&mainWindow,&confirmWindow,&helperWindow,&salonWindow,&warpAskWindow})if(self==w->native+(input?4:0))return w;
     return nullptr;
 }
 const std::wstring& Text(const wchar_t* key) {
@@ -440,38 +440,44 @@ void TextPane(Window& w,HDC dc,RECT bounds,const std::wstring& text,int& scroll,
     DrawGlyphs(dc,bounds.left,bounds.top-scroll,glyphs,placed,bounds.top);RestoreDC(dc,saved);
     ScrollbarAt(w,dc,{bounds.right-13,bounds.top,bounds.right-1,bounds.bottom},scroll,maximum,visibleHeight,false,LineHeight*2);
 }
-bool Upload(void* canvas,const Bitmap& image) {
+// Copies an opaque or whole image to (left,top) of a native canvas.
+bool UploadAt(void* canvas,const Bitmap& image,int left,int top) {
     unsigned tw=0,th=0;Method<Size>(canvas,0x38)(canvas,&tw);Method<Size>(canvas,0x3C)(canvas,&th);
-    if(!tw || !th || tw>4096 || th>4096)return false;
-    for(int y=0;y<image.height;y+=th)for(int x=0;x<image.width;x+=tw) {
-        void* raw=nullptr;
-        // IWzCanvas::get_rawCanvas selects the tile containing a PIXEL coordinate.
-        // Passing tile indices repeatedly selects (0,0) on the GPU allocator.
-        if(FAILED(Method<GetRaw>(canvas,0x34)(canvas,x,y,&raw)) || !raw)return false;
-        int format=0;Method<Size>(raw,0x0C)(raw,reinterpret_cast<unsigned*>(&format));
-        unsigned rw=0,rh=0;Method<Size>(raw,0x14)(raw,&rw);Method<Size>(raw,0x18)(raw,&rh);
-        unsigned copyWidth=(std::min)(tw,unsigned(image.width-x)),copyHeight=(std::min)(th,unsigned(image.height-y));
-        int pitch=0;VARIANT address{};
-        HRESULT hr=Method<Lock>(raw,0x1C)(raw,&pitch,&address);
-        void* destination=address.vt==VT_I4?reinterpret_cast<void*>(address.lVal):(address.vt&VT_BYREF)?address.byref:nullptr;
-        bool valid=SUCCEEDED(hr) && destination && (format==1 || format==2) && rw>=copyWidth && rh>=copyHeight && pitch>=int(copyWidth*(format==2?4:2));
-        if(valid) {
-            for(unsigned row=0;row<copyHeight;++row) {
-                const DWORD* src=image.pixels+(y+row)*image.width+x;
-                auto dst=static_cast<unsigned char*>(destination)+row*pitch;
-                unsigned count=copyWidth;
-                if(format==2)memcpy(dst,src,count*4);
-                else for(unsigned col=0;col<count;++col)reinterpret_cast<WORD*>(dst)[col]=WORD(((src[col]>>16)&0xF000)|((src[col]>>12)&0xF00)|((src[col]>>8)&0xF0)|((src[col]>>4)&0xF));
+    if(!tw || !th || tw>4096 || th>4096 || left<0 || top<0)return false;
+    int stepX=0,stepY=0;
+    for(int y=0;y<image.height;y+=stepY) {
+        unsigned tileY=unsigned(top+y)%th;stepY=int(th-tileY);
+        for(int x=0;x<image.width;x+=stepX) {
+            unsigned tileX=unsigned(left+x)%tw;stepX=int(tw-tileX);
+            void* raw=nullptr;
+            // IWzCanvas::get_rawCanvas selects the tile containing a PIXEL coordinate.
+            // Passing tile indices repeatedly selects (0,0) on the GPU allocator.
+            if(FAILED(Method<GetRaw>(canvas,0x34)(canvas,left+x,top+y,&raw)) || !raw)return false;
+            int format=0;Method<Size>(raw,0x0C)(raw,reinterpret_cast<unsigned*>(&format));
+            unsigned rw=0,rh=0;Method<Size>(raw,0x14)(raw,&rw);Method<Size>(raw,0x18)(raw,&rh);
+            unsigned copyWidth=(std::min)(unsigned(stepX),unsigned(image.width-x)),copyHeight=(std::min)(unsigned(stepY),unsigned(image.height-y));
+            int pitch=0,size=format==2?4:2;VARIANT address{};
+            HRESULT hr=Method<Lock>(raw,0x1C)(raw,&pitch,&address);
+            void* destination=address.vt==VT_I4?reinterpret_cast<void*>(address.lVal):(address.vt&VT_BYREF)?address.byref:nullptr;
+            bool valid=SUCCEEDED(hr) && destination && (format==1 || format==2) && rw>=tileX+copyWidth && rh>=tileY+copyHeight && pitch>=int((tileX+copyWidth)*size);
+            if(valid) {
+                for(unsigned row=0;row<copyHeight;++row) {
+                    const DWORD* src=image.pixels+(y+row)*image.width+x;
+                    auto dst=static_cast<unsigned char*>(destination)+(tileY+row)*pitch+tileX*size;
+                    if(format==2)memcpy(dst,src,copyWidth*4);
+                    else for(unsigned col=0;col<copyWidth;++col)reinterpret_cast<WORD*>(dst)[col]=WORD(((src[col]>>16)&0xF000)|((src[col]>>12)&0xF00)|((src[col]>>8)&0xF0)|((src[col]>>4)&0xF));
+                }
             }
+            // A null rectangle unlocks without notifying an already cached GPU texture.
+            RECT changed{LONG(tileX),LONG(tileY),LONG(tileX+copyWidth),LONG(tileY+copyHeight)};
+            if(SUCCEEDED(hr) && FAILED(Method<Unlock>(raw,0x20)(raw,valid?&changed:nullptr)))valid=false;
+            Method<Release>(raw,8)(raw);
+            if(!valid)return false;
         }
-        // A null rectangle unlocks without notifying an already cached GPU texture.
-        RECT changed{0,0,LONG(copyWidth),LONG(copyHeight)};
-        if(SUCCEEDED(hr) && FAILED(Method<Unlock>(raw,0x20)(raw,valid?&changed:nullptr)))valid=false;
-        Method<Release>(raw,8)(raw);
-        if(!valid)return false;
     }
     return true;
 }
+bool Upload(void* canvas,const Bitmap& image){return UploadAt(canvas,image,0,0);}
 void Invalidate(Window& w){invalidateRect(w.native,nullptr);}
 void Dirty(){if(mainWindow.shown)Invalidate(mainWindow);if(confirmWindow.shown)Invalidate(confirmWindow);}
 void Enqueue(Request r) {
@@ -913,7 +919,7 @@ bool RowClickedTwice(const Window& w,int index) {
 #include "SalonUI.inl"
 void __fastcall Draw(void* self,void*,RECT* rect) {
     auto w=Find(self);if(!w)return;
-    baseDraw(self,rect);if(w->kind==3)PaintSalon(*w);else if(w->kind==2)PaintHelper(*w);else Paint(*w);
+    baseDraw(self,rect);if(w->kind==4)PaintBotAsk(*w);else if(w->kind==3)PaintSalon(*w);else if(w->kind==2)PaintHelper(*w);else Paint(*w);
     void* layer=*reinterpret_cast<void**>(w->native+0x18);if(!layer || !w->image)return;
     VARIANT index{};index.vt=VT_I4;void* canvas=nullptr;
     if(SUCCEEDED(Method<GetCanvas>(layer,0x100)(layer,index,&canvas)) && canvas) {
@@ -931,6 +937,7 @@ int __fastcall HitTest(void* self,void*,int x,int y,void** control) {
 }
 void __fastcall Key(void* input,void*,unsigned key,unsigned flags) {
     auto w=Find(input,true);if(!w || flags&0x80000000 || Blocked(*w))return;
+    if(w->kind==4){BotAskKey(key);return;}
     if(w->kind==3){if(!SalonKey(key) && key==VK_ESCAPE)HideSalon();return;}
     if(w->kind==2){if(!HelperKey(key) && key==VK_ESCAPE)HideHelper();return;}
     if(key==VK_ESCAPE){if(w->modal){if(!confirming)DismissQuote();}else {RememberCategory();++navigation;Hide(*w);}return;}
@@ -967,6 +974,7 @@ int __fastcall Wheel(void* input,void*,int x,int y,int delta) {
     Dirty();return 1;
 }
 void Click(Window& w,int id) {
+    if(w.kind==4){BotAskClick(id);return;}
     if(w.kind==3){SalonClick(w,id);return;}
     if(w.kind==2){HelperClick(w,id);return;}
     if(Blocked(w))return;
@@ -1051,6 +1059,7 @@ void ExpirePending(DWORD now) {
 void __fastcall Update(void* self,void*) {
     auto w=Find(self);if(!w)return;
     reinterpret_cast<NativeVoid>(0x009E067E)(self);
+    if(w->kind==4){BotAskUpdate();return;}
     if(w->kind==3){SalonUpdate();return;}
     if(w->kind==2){HelperUpdate();return;}
     if(!InField()) {Hide(mainWindow);DismissQuote();queue.clear();pending.clear();selectedQuest=character=completionFeatures=lastFeatureSequence=0;categoryMemory={};restoreSelection=false;progressCount=readyCount=-1;return;}
@@ -1090,7 +1099,7 @@ void Show(Window& w) {
         *reinterpret_cast<void***>(w.native+8)=&w.referenceDestructor;
     }
     if(!w.positioned){int cw=w.kind==2?HelperWidth:Width,ch=w.kind==2?HelperHeight:Height;w.x=(std::max)(0,(Client::m_nGameWidth-cw)/2);w.y=(std::max)(0,(Client::m_nGameHeight-ch)/2);w.positioned=true;}
-    if(w.modal){w.x=(std::max)(0,(Client::m_nGameWidth-350)/2);w.y=(std::max)(0,(Client::m_nGameHeight-245)/2);}
+    if(w.modal){w.x=(std::max)(0,(Client::m_nGameWidth-WindowWidth(w))/2);w.y=(std::max)(0,(Client::m_nGameHeight-WindowHeight(w))/2);}
     w.shown=true;create(w.native,w.x,w.y,WindowWidth(w),WindowHeight(w),w.modal?20:10,1,nullptr,1);Invalidate(w);
 }
 void SetExpanded(bool expanded) {
@@ -1179,7 +1188,7 @@ void QuestHelperUI::FieldChange(){
     if(!enabled)return;DismissQuote();queue.clear();pending.clear();if(mainWindow.shown){RefreshView();List();}Dirty();
     if(helper.enabled) {
         // Announce the native Maple Helper so NPC 9900001 opens it instead of its dialog.
-        auto hello=MapleProtocol::Request(MapleProtocol::Hello,0);SendBytes(hello);
+        auto hello=MapleProtocol::Request(MapleProtocol::Hello,0);SendBytes(hello);BotsFieldChange();
         if(helperWindow.shown && helper.page==TeleportPage)HelperRequest(MapleProtocol::Teleports,helper.category);
         // Talisman Buffs belong to one boss room; the item reopens the window when needed.
         if(helperWindow.shown && (helper.page==TalismanPage || helper.page==BoostPage))HideHelper();
@@ -1187,8 +1196,10 @@ void QuestHelperUI::FieldChange(){
     }
 }
 void* QuestHelperUI::TransmogLookCave(){return reinterpret_cast<void*>(&TransmogLoadActionCave);}
-bool QuestHelperUI::InstallHelper(bool value){if(!value || !enabled)return false;helperWindow.kind=2;salonWindow.kind=3;helper.enabled=true;return true;}
+bool QuestHelperUI::InstallHelper(bool value){if(!value || !enabled)return false;helperWindow.kind=2;salonWindow.kind=3;warpAskWindow.kind=4;warpAskWindow.modal=true;
+    if(liveResources && !InstallUserInfo())OutputDebugStringA("[MapleHelper] Character info window not extended: unexpected client code.\n");
+    helper.enabled=true;return true;}
 bool QuestHelperUI::HelperEnabled(){return helper.enabled;}
 bool QuestHelperUI::HelperReady(){return helper.enabled && helper.serverReady;}
-void QuestHelperUI::OpenHelper(int page){if(page>=HubPage && page<=PetPage)OpenHelperPage(page);}
+void QuestHelperUI::OpenHelper(int page){if((page>=HubPage && page<=PetPage) || page==BotsPage)OpenHelperPage(page);}
 bool QuestHelperUI::ReceiveHelper(const unsigned char* data,size_t size){return !helper.enabled || HelperReceive(data,size);}

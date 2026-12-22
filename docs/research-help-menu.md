@@ -1,7 +1,8 @@
 # Research help menu
 
-The bottom Help button opens a four-entry popup using the native v83 ShortCut
-(Interface) window: Maple Helper, Auction, Quest Helper and Super Teleport. The original Interface button
+The bottom Help button opens a five-entry popup using the native v83 ShortCut
+(Interface) window: Maple Helper, Auction, Quest Helper, Super Teleport
+and Bots. The original Interface button
 continues to open its original menu.
 
 ## Compatibility and configuration
@@ -20,7 +21,7 @@ continues to open its original menu.
 `CUIStatusBar::OnButtonClicked` (Help ID 1001) invokes the existing ShortCut path
 (ID 1007) inside a scoped help mode. The native constructor, eight button ZRefs,
 fade animation, modal loop and destructor remain responsible for ownership.
-Four buttons receive new resource paths; the unused controls are initialized
+Five buttons receive new resource paths; the unused controls are initialized
 below the screen and excluded from keyboard selection. The compact popup stays
 anchored above Help and uses the current resolution's native Y position.
 
@@ -34,9 +35,10 @@ one of the following packets:
 | Auction | `02 10 01 02` |
 | Quest Helper | `02 10 01 03` |
 | Super Teleport | `02 10 01 04` |
+| Bots | none: opens the native bot list (Maple Helper protocol 7) |
 
 Opcode `0x1002`, version 1, action 1-4. Esc/cancel sends no packet. Up, Down and
-Tab cycle between the four entries; Enter or Space selects the highlighted one.
+Tab cycle between the five entries; Enter or Space selects the highlighted one.
 The server opens NPC 9900001 independently of `use_mts`, while Auction respects
 the existing MTS switch and gameplay restrictions. It returns normal NPC/MTS or
 notice packets; there is no new server response opcode.
