@@ -10,6 +10,7 @@
 #include "SelectCharMacFix.h"
 #include "AutoLogin.h"
 #include "BossRoomAssistDisplay.h"
+#include "NativeCodePage.h"
 #include "WindowScaling.h"
 #include "HelpMenu.h"
 #include "QuestHelperUI.h"
@@ -108,6 +109,8 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD  ul_reason_for_call, LPVOID lpReser
 	switch (ul_reason_for_call) {
 	case DLL_PROCESS_ATTACH:
 	{
+		// Before anything converts text: the system language must not matter.
+		if (!NativeCodePage::Install()) OutputDebugStringA("SilverMoon: GBK code page unavailable; use Locale Emulator\n");
 		EnableHighDpiAwareness();
 
 		//CreateConsole();	//console for devs, use this to log stuff if you want
