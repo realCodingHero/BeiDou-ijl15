@@ -30,7 +30,7 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Shader embedding failed' }
     $common += @('/DD3D8TO9NOLOG',('/I' + (Join-Path $repoRoot 'upscaling')),('/I' + $outDir),('/I' + (Join-Path $repoRoot 'ezorsia')),('/I' + (Join-Path $repoRoot 'third_party\d3d8to9\source')))
     $sources = @(Get-ChildItem -Path (Join-Path $repoRoot 'third_party\d3d8to9\source\*.cpp'),(Join-Path $repoRoot 'upscaling\*.cpp') | ForEach-Object FullName)
-    & $compiler @common /LD @sources ('/Fo' + $outDir + '\') /link /MACHINE:X86 d3d9.lib user32.lib gdi32.lib advapi32.lib ('/DEF:' + (Join-Path $repoRoot 'third_party\d3d8to9\res\d3d8.def')) ('/IMPLIB:' + (Join-Path $outDir 'd3d8.lib')) ('/OUT:' + (Join-Path $outDir 'BeiDouUpscale.dll'))
+    & $compiler @common /LD @sources ('/Fo' + $outDir + '\') /link /MACHINE:X86 d3d9.lib user32.lib gdi32.lib advapi32.lib ('/DEF:' + (Join-Path $repoRoot 'third_party\d3d8to9\res\d3d8.def')) ('/IMPLIB:' + (Join-Path $outDir 'd3d8.lib')) ('/OUT:' + (Join-Path $outDir 'SilverMoonUpscale.dll'))
     if ($LASTEXITCODE -ne 0) { throw 'Upscaling DLL build failed' }
     & $compiler @common (Join-Path $repoRoot 'tests\upscaling\RendererTests.cpp') (Join-Path $outDir 'UpscaleRenderer.obj') (Join-Path $outDir 'UpscaleConfig.obj') ('/Fo' + $outDir + '\') /link /MACHINE:X86 d3d9.lib user32.lib ('/OUT:' + (Join-Path $outDir 'RendererTests.exe'))
     if ($LASTEXITCODE -ne 0) { throw 'Renderer fixture build failed' }
@@ -66,7 +66,7 @@ try {
         & $Python -B (Join-Path $repoRoot 'tests\upscaling\reference.py') (Join-Path $outDir 'reference') compare
         if ($LASTEXITCODE -ne 0) { throw 'Independent reference comparison failed' }
         foreach ($mode in @('enabled','linear','nearest','disabled','login','direct')) {
-            & (Join-Path $outDir 'fixture\ProxyTests.exe') (Join-Path $outDir 'BeiDouUpscale.dll') $mode
+            & (Join-Path $outDir 'fixture\ProxyTests.exe') (Join-Path $outDir 'SilverMoonUpscale.dll') $mode
             if ($LASTEXITCODE -ne 0) { throw "Proxy tests failed: $mode" }
         }
     }

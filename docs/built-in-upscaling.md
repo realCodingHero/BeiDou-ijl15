@@ -6,7 +6,7 @@
 
 ## 使用与回退
 
-备份并更新构建后的 **32 位 `ijl15.dll` 和 `BeiDouUpscale.dll`** 到游戏 EXE 同目录。在该目录的 `config.ini` 中添加：
+备份并更新构建后的 **32 位 `ijl15.dll` 和 `SilverMoonUpscale.dll`** 到游戏 EXE 同目录。在该目录的 `config.ini` 中添加：
 
 ```ini
 [upscaling]
@@ -40,7 +40,7 @@ python -B tools/deploy-upscaling.py --client C:\Game\BeiDou-Client-research
 python -B tools/deploy-upscaling.py --client C:\Game\BeiDou-Client-research --algorithm linear --module-only --diagnostics
 ```
 
-`--module-only` 保留现有 `ijl15.dll`；`BeiDouItemEff.dll` 不在本脚本的更新范围。
+`--module-only` 保留现有 `ijl15.dll`；`SilverMoonItemEff.dll` 不在本脚本的更新范围。
 默认构建仍包含两种模式，改回 `algorithm=cunny` 并重启即可恢复神经网络效果。
 `--diagnostics` 开启持续的低频帧时间记录，其他配置（包括 1080p 内部渲染与帧率上限）保留。
 
@@ -66,7 +66,7 @@ python -B tools/deploy-upscaling.py --client C:\Game\BeiDou-Client-research --al
 
 ## 图形路径与范围
 
-`Gr2D_DX8.dll → ijl15 的可选加载入口 → BeiDouUpscale.dll → d3d8to9 → DX9 → 双线性 / CuNNy → 当前游戏窗口`
+`Gr2D_DX8.dll → ijl15 的可选加载入口 → SilverMoonUpscale.dll → d3d8to9 → DX9 → 双线性 / CuNNy → 当前游戏窗口`
 
 旧客户端会在启动时阻止目录中出现 `d3d8.dll`。因此本功能使用专用模块名，
 只处理 `Gr2D_DX8.dll` 发出的 DX8 加载请求，不修改游戏 EXE 的启动检查。
@@ -113,7 +113,7 @@ DX8 转译还使用系统 `d3dx9_43.dll`；本机已存在。缺少该库或无�
 
 ## 构建
 
-推荐先使用现有工具链脚本，生成结果在 `out/neural/BeiDouUpscale.dll`：
+推荐先使用现有工具链脚本，生成结果在 `out/neural/SilverMoonUpscale.dll`：
 
 ```powershell
 .\tools\build-window-scaling.ps1 -ToolchainRoot C:\Game\BeiDou-Server\tools\msvc

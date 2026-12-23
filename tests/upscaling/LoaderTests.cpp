@@ -6,8 +6,8 @@ int main() {
     wchar_t exe[MAX_PATH]{};GetModuleFileNameW(nullptr,exe,MAX_PATH);
     const auto directory=std::filesystem::path(exe).parent_path();
     Require(directory.filename()==L"fixture","isolated directory");
-    const auto custom=directory/L"BeiDouUpscale.dll";
-    std::filesystem::copy_file(directory.parent_path()/L"BeiDouUpscale.dll",custom,std::filesystem::copy_options::overwrite_existing);
+    const auto custom=directory/L"SilverMoonUpscale.dll";
+    std::filesystem::copy_file(directory.parent_path()/L"SilverMoonUpscale.dll",custom,std::filesystem::copy_options::overwrite_existing);
     HMODULE native=LoadLibraryA("d3d8.dll");Require(native!=nullptr,"system D3D8");
     Require(UpscaleLoader::Install(GetModuleHandle(nullptr),true),"install");
     HMODULE unrelated=LoadLibraryA("d3d8.dll");Require(unrelated==native,"unrelated caller stays native");FreeLibrary(unrelated);
@@ -15,7 +15,7 @@ int main() {
     auto load=reinterpret_cast<HMODULE(WINAPI*)()>(GetProcAddress(fixture,"_LoadGraphics@0"));Require(load!=nullptr,"fixture export");
     HMODULE redirected=load();Require(redirected!=nullptr && redirected!=native,"renderer redirected");
     wchar_t actual[MAX_PATH]{};GetModuleFileNameW(redirected,actual,MAX_PATH);
-    Require(std::filesystem::path(actual).filename()==L"BeiDouUpscale.dll","dedicated module name");
+    Require(std::filesystem::path(actual).filename()==L"SilverMoonUpscale.dll","dedicated module name");
     FreeLibrary(redirected);
     std::filesystem::remove(custom);
     HMODULE fallback=load();Require(fallback==native,"missing module native fallback");FreeLibrary(fallback);

@@ -5,7 +5,7 @@
 #include <cstring>
 
 namespace {
-// BeiDou.exe SHA256: 1198fa57ca5a7c489bae43ec13c69681d9cabe0f96762f3dc0357facf2e7d4df.
+// SilverMoonMS.exe SHA256: 1198fa57ca5a7c489bae43ec13c69681d9cabe0f96762f3dc0357facf2e7d4df.
 // Preserve the native CUIShortCut allocation, controls, modal loop and ZRef cleanup.
 constexpr int kHelpButton = 1001;
 constexpr int kShortCutButton = 1007;

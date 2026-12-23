@@ -1,6 +1,6 @@
 param(
     [string]$ToolchainRoot = 'C:\Game\BeiDou-Server\tools\msvc',
-    [string]$ClientExe = 'C:\Game\BeiDou-Client\BeiDou.exe'
+    [string]$ClientExe = 'C:\Game\BeiDou-Client\SilverMoonMS.exe'
 )
 $ErrorActionPreference = 'Stop'
 $repoRoot = Split-Path -Parent $PSScriptRoot

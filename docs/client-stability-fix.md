@@ -2,7 +2,7 @@
 
 ## 根因与改动
 
-2026-09-14 的小电视崩溃发生在 `BeiDou.exe+0xD59B2`：原指令
+2026-09-14 的小电视崩溃发生在 `SilverMoonMS.exe+0xD59B2`：原指令
 `81 F9 58 02 00 00` 被错误写成 `81 38 04 00 00 00`，将寄存器比较变为
 读取 `[eax]`。转储中 `eax=0x93`，因此发生读取访问冲突。
 
@@ -28,7 +28,7 @@
 `patch-integrity.log` 并停止启动，不继续运行部分修改的客户端。
 旧代码洞含绝对返回地址，因此明确拒绝不同的加载基址，而不是声称支持 ASLR。
 
-另一个进程的 `BeiDouItemEff.dll+0x1427` 崩溃发生在全局特效缓存的 CRT 析构路径。
+另一个进程的 `SilverMoonItemEff.dll+0x1427` 崩溃发生在全局特效缓存的 CRT 析构路径。
 全局缓存由持有 WZ COM 指针改为仅保存道具 ID；需要时在有效的游戏回调中获取并
 释放属性对象，避免 DLL 卸载时访问已经销毁的资源。详见 `itemeff/README.md`。
 
@@ -37,8 +37,8 @@ CuNNy 模型、滤波器、60 帧控制、窗口/鼠标处理和客户端数据�
 ## 构建与验证
 
 ```powershell
-python -B tools/audit-resolution-patches.py --exe C:\Game\BeiDou-Client\BeiDou.exe --capstone-path <existing-python-packages>
-.\tools\build-patch-integrity.ps1 -ClientExe C:\Game\BeiDou-Client\BeiDou.exe
+python -B tools/audit-resolution-patches.py --exe C:\Game\BeiDou-Client\SilverMoonMS.exe --capstone-path <existing-python-packages>
+.\tools\build-patch-integrity.ps1 -ClientExe C:\Game\BeiDou-Client\SilverMoonMS.exe
 .\tools\build-window-scaling.ps1 -ToolchainRoot C:\Game\BeiDou-Server\tools\msvc
 .\tools\build-itemeff.ps1 -KaentakeRoot C:\Game\BeiDou-Server\tools\kaentake-src
 ```
@@ -65,8 +65,8 @@ python -B tools/audit-resolution-patches.py --exe C:\Game\BeiDou-Client\BeiDou.e
 python -B tools/deploy-client-stability.py --client C:\Game\BeiDou-Client-research
 ```
 
-脚本验证 EXE 哈希，备份并更新 `ijl15.dll`、`BeiDouItemEff.dll`，保留配置和现有
-`BeiDouUpscale.dll`。备份位于目标目录的 `stability-backups`，包含原 DLL、配置
+脚本验证 EXE 哈希，备份并更新 `ijl15.dll`、`SilverMoonItemEff.dll`，保留配置和现有
+`SilverMoonUpscale.dll`。备份位于目标目录的 `stability-backups`，包含原 DLL、配置
 和部署清单。回退时退出游戏，恢复该次备份中的两个 DLL 即可。
 
 2026-09-14 用户确认 research 客户端测试通过，并授权同步正式版。research 的
@@ -76,8 +76,8 @@ python -B tools/deploy-client-stability.py --client C:\Game\BeiDou-Client-resear
 原二进制文件，未重新编译。两个 DLL 的 SHA256 均与 research 一致：
 
 - `ijl15.dll`：`d030dfe1b1be168650a1f86afc9bcab6e5b1a7b20d4c9f6b7f42a3781431ddd7`
-- `BeiDouItemEff.dll`：`f676ed85390df9351feb23792eed87ad8a9631e44c18b4525fb0740f6219a4a3`
+- `SilverMoonItemEff.dll`：`f676ed85390df9351feb23792eed87ad8a9631e44c18b4525fb0740f6219a4a3`
 
-正式版 `config.ini` 和 `BeiDouUpscale.dll` 的部署前后哈希保持一致。
+正式版 `config.ini` 和 `SilverMoonUpscale.dll` 的部署前后哈希保持一致。
 本次正式版备份目录为 `stability-backups/20260914-125937-385088`。
 实机验收来自 research；本次正式版同步完成文件与备份核对，未另行启动正式游戏。

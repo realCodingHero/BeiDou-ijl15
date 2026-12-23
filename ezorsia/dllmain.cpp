@@ -215,10 +215,10 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD  ul_reason_for_call, LPVOID lpReser
 		}
 
 		if (!UpscaleLoader::Install(hModule, reader.GetBoolean("upscaling", "enabled", false)))
-			OutputDebugStringA("BeiDou: upscaling loader unavailable; keeping native graphics\n");
+			OutputDebugStringA("SilverMoon: upscaling loader unavailable; keeping native graphics\n");
 
 		Hook_CreateMutexA(true); //multiclient //ty darter, angel, and alias!
-		if (!WindowScaling::Hook(true)) OutputDebugStringA("BeiDou: window scaling hooks failed\n");
+		if (!WindowScaling::Hook(true)) OutputDebugStringA("SilverMoon: window scaling hooks failed\n");
 		HookGetModuleFileName(true); //default ezorsia
 		HookPcCreateObject_IWzResMan(true);
 		HookPcCreateObject_IWzNameSpace(true);
@@ -264,7 +264,7 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD  ul_reason_for_call, LPVOID lpReser
 		Client::DeleteChar();
 		std::cout << "GetModuleFileName hook created" << std::endl;
 		ijl15::CreateHook(); //NMCO::CreateHook();
-		g_itemEffectModule = LoadLibraryA("BeiDouItemEff.dll");
+		g_itemEffectModule = LoadLibraryA("SilverMoonItemEff.dll");
 
 		std::cout << "NMCO hook initialized" << std::endl;
 		break;
