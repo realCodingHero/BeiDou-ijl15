@@ -6,10 +6,10 @@ param(
 $ErrorActionPreference = 'Stop'
 $client = (Resolve-Path -LiteralPath $ClientPath).Path
 if ($client -ne 'C:\Game\BeiDou-Client-research') { throw 'Only the Research client may be installed by this script.' }
-$running = Get-Process -Name BeiDou,MoonKidsMS -ErrorAction SilentlyContinue |
+$running = Get-Process -Name SilverMoonMS -ErrorAction SilentlyContinue |
     Where-Object { $_.Path -and ([IO.Path]::GetDirectoryName($_.Path) -eq $client) }
 if ($running) { throw 'Close the Research client before installing.' }
-if ((Get-FileHash -LiteralPath (Join-Path $client 'BeiDou.exe')).Hash -ne
+if ((Get-FileHash -LiteralPath (Join-Path $client 'SilverMoonMS.exe')).Hash -ne
     '1198FA57CA5A7C489BAE43EC13C69681D9CABE0F96762F3DC0357FACF2E7D4DF') { throw 'Unsupported client executable.' }
 $files = @{
     'ijl15.dll' = (Resolve-Path -LiteralPath $DllPath).Path

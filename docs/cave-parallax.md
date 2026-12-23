@@ -21,7 +21,7 @@ LoadBack 静态/平铺路径使用 `Ratio(center,100,100,rx,ry)`；每次绘制�
 
 只保存图层 Z、x、rx、ry、type 等值元数据，无持久 COM 对象引用。
 地图重载清空列表，切图淡出沿用旧场景；HUD 与 Buff 不参与。
-原生地址和接口来自当前 BeiDou.exe 的 LoadBack：
+原生地址和接口来自当前 SilverMoonMS.exe 的 LoadBack：
 
 - 0063D2F2：属性解析后，x=-78h、rx=-6Ch、ry=-70h、type=-68h。
 - 背景 Z=BFFE0C00+index*1000；前景 Z=C0042360+index*1000。

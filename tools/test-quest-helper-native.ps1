@@ -6,7 +6,7 @@ param(
 )
 $ErrorActionPreference='Stop'
 # Verify the actual executable before compiling the native ABI fixture.
-$executable=[IO.File]::ReadAllBytes((Join-Path $Client 'BeiDou.exe'))
+$executable=[IO.File]::ReadAllBytes((Join-Path $Client 'SilverMoonMS.exe'))
 $nt=[BitConverter]::ToInt32($executable,0x3c)
 $sectionCount=[BitConverter]::ToUInt16($executable,$nt+6)
 $sections=$nt+24+[BitConverter]::ToUInt16($executable,$nt+20)
@@ -113,7 +113,7 @@ try {
  if($LASTEXITCODE -ne 0){throw "Native UI tests failed: $LASTEXITCODE"}
  & "$vc\bin\Hostx64\x86\cl.exe" @common /DNOMINMAX /DWORLD_VIEWPORT_TESTING /D_CRT_SECURE_NO_WARNINGS /I"$repo\third_party\d3d8to9\source" /I"$WzInclude" "$repo\tests\QuestHelperGraphicsTests.cpp" "$repo\ezorsia\WorldViewport.cpp" "$repo\ezorsia\UpscaleLoader.cpp" /Fo"$out\" /link /MACHINE:X86 "$repo\detours\detours.lib" user32.lib gdi32.lib oleaut32.lib ole32.lib comsuppw.lib /OUT:"$out\QuestHelperGraphicsTests.exe"
  if($LASTEXITCODE -ne 0){throw 'Graphics fixture build failed'}
- Copy-Item -LiteralPath (Join-Path $Client 'BeiDouUpscale.dll') -Destination (Join-Path $out 'BeiDouUpscale.dll') -Force
+ Copy-Item -LiteralPath (Join-Path $Client 'SilverMoonUpscale.dll') -Destination (Join-Path $out 'SilverMoonUpscale.dll') -Force
  & "$out\QuestHelperGraphicsTests.exe" $Client $out
  if($LASTEXITCODE -ne 0){throw "Graphics tests failed: $LASTEXITCODE"}
 }finally{$env:PATH,$env:INCLUDE,$env:LIB=$savedPath,$savedInclude,$savedLib}

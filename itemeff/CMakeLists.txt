@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.14)
 cmake_policy(SET CMP0091 NEW)
 
-project(BeiDouItemEff LANGUAGES CXX)
+project(SilverMoonItemEff LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -23,7 +23,7 @@ add_library(ItemEffDetours STATIC
 )
 target_include_directories(ItemEffDetours PUBLIC "${DETOURS_ROOT}/src")
 
-add_library(BeiDouItemEff SHARED
+add_library(SilverMoonItemEff SHARED
     dllmain.cpp
     avatar_storage.cpp
     cape_itemeff.cpp
@@ -31,17 +31,17 @@ add_library(BeiDouItemEff SHARED
     "${KAENTAKE_ROOT}/src/hook.cpp"
 )
 
-target_include_directories(BeiDouItemEff PRIVATE
+target_include_directories(SilverMoonItemEff PRIVATE
     "${CMAKE_CURRENT_LIST_DIR}"
     "${KAENTAKE_ROOT}/src"
     "${KAENTAKE_ROOT}/external/WzLib/include"
 )
 
-target_compile_definitions(BeiDouItemEff PRIVATE
+target_compile_definitions(SilverMoonItemEff PRIVATE
     NOMINMAX
 )
 
-target_link_libraries(BeiDouItemEff PRIVATE
+target_link_libraries(SilverMoonItemEff PRIVATE
     ItemEffDetours
     ole32
     oleaut32
@@ -49,8 +49,8 @@ target_link_libraries(BeiDouItemEff PRIVATE
     uuid
 )
 
-set_target_properties(BeiDouItemEff PROPERTIES
-    OUTPUT_NAME "BeiDouItemEff"
+set_target_properties(SilverMoonItemEff PROPERTIES
+    OUTPUT_NAME "SilverMoonItemEff"
 )
 
 option(ITEMEFF_BUILD_TESTS "Build the isolated COM lifetime regression fixture" ON)

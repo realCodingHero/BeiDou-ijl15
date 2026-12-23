@@ -27,7 +27,7 @@ bool UseWideLoginFrame() {
 }
 bool LoginInputRect(HWND window, RECT& rect) {
     return GetPropW(window, kLoginProperty) &&
-        BeiDouQueryLoginViewportV1(renderWidth, renderHeight, &rect);
+        SilverMoonQueryLoginViewportV1(renderWidth, renderHeight, &rect);
 }
 void __cdecl AdjustBackground(int* frame, int front) {
     // CMapLoadable::LoadBack, after all WZ properties were read. These locals
@@ -41,11 +41,11 @@ void __cdecl AdjustBackground(int* frame, int front) {
         frame[-0x74 / 4], frame[-0x70 / 4], frame[-0x68 / 4]);
 }
 }
-extern "C" void __cdecl BeiDouEnableLoginViewportV1() {
+extern "C" void __cdecl SilverMoonEnableLoginViewportV1() {
     rendererReady = true;
     UpdateFrameOrigin();
 }
-extern "C" BOOL __cdecl BeiDouQueryLoginViewportV1(UINT width, UINT height, RECT* rect) {
+extern "C" BOOL __cdecl SilverMoonQueryLoginViewportV1(UINT width, UINT height, RECT* rect) {
     if (!rect || !AdaptiveLayout::UseWideLoginFrame() ||
         width != renderWidth || height != renderHeight) return FALSE;
     // get_stage(): the ZRef object starts at BEDED0; its pointer is at +4.
@@ -56,6 +56,6 @@ extern "C" BOOL __cdecl BeiDouQueryLoginViewportV1(UINT width, UINT height, RECT
     return TRUE;
 }
 #if defined(_M_IX86)
-#pragma comment(linker, "/EXPORT:BeiDouEnableLoginViewportV1=_BeiDouEnableLoginViewportV1")
-#pragma comment(linker, "/EXPORT:BeiDouQueryLoginViewportV1=_BeiDouQueryLoginViewportV1")
+#pragma comment(linker, "/EXPORT:SilverMoonEnableLoginViewportV1=_SilverMoonEnableLoginViewportV1")
+#pragma comment(linker, "/EXPORT:SilverMoonQueryLoginViewportV1=_SilverMoonQueryLoginViewportV1")
 #endif

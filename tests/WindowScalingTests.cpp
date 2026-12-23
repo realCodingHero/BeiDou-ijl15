@@ -25,7 +25,7 @@ LRESULT CALLBACK GameFixtureProc(HWND window, UINT message, WPARAM wParam, LPARA
         return result;
     }
     if (message == WM_SYSCOMMAND && (wParam & 0xfff0) == SC_MAXIMIZE) {
-        ++gameFullscreenCommands; // BeiDou's original handler would enter fullscreen here.
+        ++gameFullscreenCommands; // SilverMoon's original handler would enter fullscreen here.
         return 0;
     }
     return DefWindowProcA(window, message, wParam, lParam);

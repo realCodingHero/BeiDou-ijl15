@@ -130,9 +130,9 @@ void SavePlacement() {
         if (WindowPlacementConfig::Save(configPath, snapshot, Client::m_nGameWidth, Client::m_nGameHeight)) {
             PlacementGuard guard;
             savedRevision = revision;
-        } else OutputDebugStringA("BeiDou: could not save window placement\n");
+        } else OutputDebugStringA("SilverMoon: could not save window placement\n");
     } catch (...) {
-        OutputDebugStringA("BeiDou: window placement save failed\n");
+        OutputDebugStringA("SilverMoon: window placement save failed\n");
     }
     InterlockedExchange(&savingPlacement, 0);
 }
@@ -247,7 +247,7 @@ LRESULT CALLBACK GameWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
     }
     if (message == WM_SYSCOMMAND && resizable && IsWindowed(window) &&
         ((wParam & 0xfff0) == SC_MAXIMIZE || (wParam & 0xfff0) == SC_RESTORE)) {
-        // BeiDou.exe 0x009FEB57 handles SC_MAXIMIZE by putting Gr2D in fullscreen.
+        // SilverMoonMS.exe 0x009FEB57 handles SC_MAXIMIZE by putting Gr2D in fullscreen.
         // Let Windows maximize/restore the framed window without invoking that branch.
         return DefWindowProcA(window, message, wParam, lParam);
     }
@@ -385,6 +385,23 @@ LRESULT CALLBACK GameWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
     return result;
 }
 
+// The EXE stays byte-identical (its hash is checked), so the brand icon is a
+// file beside it. Without the file the window keeps the original icon.
+void ApplyBrandIcon(HWND window) {
+    wchar_t path[MAX_PATH];
+    const DWORD length = GetModuleFileNameW(nullptr, path, MAX_PATH);
+    if (!length || length >= MAX_PATH) return;
+    wchar_t* leaf = wcsrchr(path, L'\\');
+    if (!leaf || wcscpy_s(leaf + 1, MAX_PATH - (leaf + 1 - path), L"SilverMoonMS.ico")) return;
+    const struct { WPARAM type; int width, height; } sizes[] = {
+        {ICON_BIG, SM_CXICON, SM_CYICON}, {ICON_SMALL, SM_CXSMICON, SM_CYSMICON}};
+    for (const auto& size : sizes) {
+        HANDLE icon = LoadImageW(nullptr, path, IMAGE_ICON, GetSystemMetrics(size.width),
+            GetSystemMetrics(size.height), LR_LOADFROMFILE);
+        if (icon) SendMessageA(window, WM_SETICON, size.type, reinterpret_cast<LPARAM>(icon));
+    }
+}
+
 HWND WINAPI CreateWindowHook(DWORD exStyle, LPCSTR className, LPCSTR title, DWORD style,
     int x, int y, int width, int height, HWND parent, HMENU menu, HINSTANCE instance, LPVOID param) {
     const bool manage = !gameWindow && IsGameClass(className) &&
@@ -435,6 +452,7 @@ HWND WINAPI CreateWindowHook(DWORD exStyle, LPCSTR className, LPCSTR title, DWOR
     HWND window = originalCreateWindow(exStyle, className, title, style, x, y, width, height,
         parent, menu, instance, param);
     if (!window) return nullptr;
+    ApplyBrandIcon(window);
 
     SetLastError(0);
     auto previous = reinterpret_cast<WNDPROC>(SetWindowLongPtrA(window, GWLP_WNDPROC,
@@ -579,7 +597,7 @@ void WindowScaling::LoadPlacement(const char* path) {
 }
 
 bool WindowScaling::Hook(bool enable) {
-    if (enable) restoreMessage = RegisterWindowMessageA("BeiDou.WindowScaling.RestorePlacement");
+    if (enable) restoreMessage = RegisterWindowMessageA("SilverMoon.WindowScaling.RestorePlacement");
     if (!enable && borderless && gameWindow) ToggleBorderless(gameWindow);
     if (enable) {
         const auto base = reinterpret_cast<unsigned char*>(GetModuleHandleA(nullptr));

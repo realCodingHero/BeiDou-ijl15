@@ -5,7 +5,7 @@
 // Shared presentation contract: coordinates remain in the native render buffer.
 // A versioned handshake makes either DLL safe to use with an older counterpart.
 namespace AdaptiveLayout {
-constexpr wchar_t kLoginProperty[] = L"BeiDou.LoginViewport.v1";
+constexpr wchar_t kLoginProperty[] = L"SilverMoon.LoginViewport.v1";
 constexpr uintptr_t kLoginVtable = 0x00AF6B24;
 void ConfigureLogin(bool enabled);
 #ifdef ADAPTIVE_LAYOUT_TESTING
@@ -30,5 +30,5 @@ inline int BackgroundY(int height, bool login, int front, int y, int ry, int typ
 void __cdecl AdjustBackground(int* frame, int front);
 }
 extern int nLoginFrameX, nLoginFrameY;
-extern "C" void __cdecl BeiDouEnableLoginViewportV1();
-extern "C" BOOL __cdecl BeiDouQueryLoginViewportV1(UINT width, UINT height, RECT* rect);
+extern "C" void __cdecl SilverMoonEnableLoginViewportV1();
+extern "C" BOOL __cdecl SilverMoonQueryLoginViewportV1(UINT width, UINT height, RECT* rect);

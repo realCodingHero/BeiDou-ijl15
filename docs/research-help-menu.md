@@ -9,7 +9,7 @@ continues to open its original menu.
 
 - Client base: `e5abd63afcdaaa840b5a3b5e5f066cb720cb4cf0` on `BeiDou`, including
   the completed window scaling and placement work through PR #9.
-- Supported BeiDou.exe/MoonKidsMS.exe SHA-256:
+- Supported SilverMoonMS.exe SHA-256:
   `1198fa57ca5a7c489bae43ec13c69681d9cabe0f96762f3dc0357facf2e7d4df`.
 - Enable `[optional] native_help_menu=true`. The source config defaults to false.
 - Install `Data/UI/HelpMenu.img` and `EN/UI/HelpMenu.img` before enabling.

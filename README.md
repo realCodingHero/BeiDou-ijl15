@@ -1,10 +1,10 @@
-# BeiDou-ijl15
+# SilverMoonMS-ijl15（銀月冒险岛客户端组件）
 
 将主分支的两次Release视为v1和v2。
 
 由于v2版本在部分机器上会导致游戏进入到登录界面的时候崩溃，而v1没有这个问题，因此本分支继承主分支的v1版本，并不再和主分支同步，单独开发。
 
-本分支主要服务于BeiDou的客户端。
+本分支服务于銀月冒险岛（SilverMoonMS，简称 SMMS）的客户端。
 
 ## 使用方法
 
@@ -20,9 +20,9 @@
 
 可选内置模块、配置和构建方法见 [内置神经网络缩放](docs/built-in-upscaling.md)。
 
-## 推荐服务端
+## 上游项目
 
-北斗 https://github.com/SleepNap/BeiDou
+本项目源自北斗（BeiDou）：https://github.com/SleepNap/BeiDou
 
 ## 更新记录
 

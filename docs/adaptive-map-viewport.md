@@ -176,7 +176,7 @@ At 1920x1080 the source rectangle is (320,180)-(1600,900). Existing centered
 login controls remain in native render coordinates. Physical mouse points map
 into that rectangle; cursor warps use the inverse mapping.
 
-A versioned handshake between ijl15 and BeiDouUpscale enables this only after
+A versioned handshake between ijl15 and SilverMoonUpscale enables this only after
 the DX9 translator is created, with upscaling enabled, built-in custom login
 art, and a 16:9 render mode larger than 1280x720. Missing/older DLLs and custom
 user frames keep their former behavior. Native get_stage at BEDED4 and the

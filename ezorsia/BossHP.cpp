@@ -3,7 +3,7 @@
 #include "BossHpNumber.h"
 
 namespace {
-// BeiDou v83 CField::ShowMobHpTag. The native function recreates its canvas
+// SilverMoon v83 CField::ShowMobHpTag. The native function recreates its canvas
 // on each update and releases the layer at +0x1E4 when HP reaches zero.
 using ShowTag=void(__fastcall*)(void*,void*,unsigned,int,int,int,int);
 ShowTag original=reinterpret_cast<ShowTag>(0x005336CA);
