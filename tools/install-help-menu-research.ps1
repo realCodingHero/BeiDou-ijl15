@@ -1,11 +1,11 @@
 param(
-    [string]$ClientPath = 'C:\Game\BeiDou-Client-research',
+    [string]$ClientPath = 'C:\Game\SilverMoonMS\SilverMoonMS-Client-research',
     [string]$DllPath = (Join-Path $PSScriptRoot '..\out\window-scaling\ijl15.dll'),
     [string]$ResourcesPath = (Join-Path $PSScriptRoot '..\out\help-menu-resources')
 )
 $ErrorActionPreference = 'Stop'
 $client = (Resolve-Path -LiteralPath $ClientPath).Path
-if ($client -ne 'C:\Game\BeiDou-Client-research') { throw 'Only the Research client may be installed by this script.' }
+if ($client -ne 'C:\Game\SilverMoonMS\SilverMoonMS-Client-research') { throw 'Only the Research client may be installed by this script.' }
 $running = Get-Process -Name SilverMoonMS -ErrorAction SilentlyContinue |
     Where-Object { $_.Path -and ([IO.Path]::GetDirectoryName($_.Path) -eq $client) }
 if ($running) { throw 'Close the Research client before installing.' }

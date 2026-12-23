@@ -2,7 +2,7 @@ param(
     [Parameter(Mandatory = $true)]
     [string]$ClientPath,
 
-    [string]$MapleLibDirectory = 'C:\Game\BeiDou-Server\tools\WzBridge\bin\Release\net10.0-windows'
+    [string]$MapleLibDirectory = 'C:\Game\SilverMoonMS\SilverMoonMS-Server\tools\WzBridge\bin\Release\net10.0-windows'
 )
 
 $ErrorActionPreference = 'Stop'

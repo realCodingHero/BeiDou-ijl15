@@ -1,7 +1,7 @@
 @echo off
 setlocal
 echo [INFO] Setting up MSVC environment...
-call "C:\Game\BeiDou-Server\tools\msvc\setup_x86.bat"
+call "C:\Game\SilverMoonMS\SilverMoonMS-Server\tools\msvc\setup_x86.bat"
 
 cd /d "%~dp0ezorsia"
 echo [INFO] Compiling ijl15.dll...
@@ -11,9 +11,9 @@ if %ERRORLEVEL% equ 0 (
     echo [SUCCESS] ijl15.dll compiled successfully!
     echo Output: %~dp0ezorsia\ijl15.dll
     
-    if exist "C:\Game\BeiDou-Client" (
-        copy /y "%~dp0ezorsia\ijl15.dll" "C:\Game\BeiDou-Client\ijl15.dll" >nul
-        echo [DEPLOY] Deployed ijl15.dll to C:\Game\BeiDou-Client\ijl15.dll
+    if exist "C:\Game\SilverMoonMS\SilverMoonMS-Client" (
+        copy /y "%~dp0ezorsia\ijl15.dll" "C:\Game\SilverMoonMS\SilverMoonMS-Client\ijl15.dll" >nul
+        echo [DEPLOY] Deployed ijl15.dll to C:\Game\SilverMoonMS\SilverMoonMS-Client\ijl15.dll
     )
 ) else (
     echo [ERROR] Compilation failed.

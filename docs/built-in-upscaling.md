@@ -31,13 +31,13 @@ max_fps=60
 退出客户端后运行部署脚本。它会备份原配置和两个 DLL，只更新 `[upscaling]`，保留其他配置字节：
 
 ```powershell
-python -B tools/deploy-upscaling.py --client C:\Game\BeiDou-Client-research
+python -B tools/deploy-upscaling.py --client C:\Game\SilverMoonMS\SilverMoonMS-Client-research
 ```
 
 已有最新 `ijl15.dll` 时，可只更新图形模块并切换到轻量模式：
 
 ```powershell
-python -B tools/deploy-upscaling.py --client C:\Game\BeiDou-Client-research --algorithm linear --module-only --diagnostics
+python -B tools/deploy-upscaling.py --client C:\Game\SilverMoonMS\SilverMoonMS-Client-research --algorithm linear --module-only --diagnostics
 ```
 
 `--module-only` 保留现有 `ijl15.dll`；`SilverMoonItemEff.dll` 不在本脚本的更新范围。
@@ -116,8 +116,8 @@ DX8 转译还使用系统 `d3dx9_43.dll`；本机已存在。缺少该库或无�
 推荐先使用现有工具链脚本，生成结果在 `out/neural/SilverMoonUpscale.dll`：
 
 ```powershell
-.\tools\build-window-scaling.ps1 -ToolchainRoot C:\Game\BeiDou-Server\tools\msvc
-.\tools\build-upscaling.ps1 -ToolchainRoot C:\Game\BeiDou-Server\tools\msvc -Python <python.exe>
+.\tools\build-window-scaling.ps1 -ToolchainRoot C:\Game\SilverMoonMS\SilverMoonMS-Server\tools\msvc
+.\tools\build-upscaling.ps1 -ToolchainRoot C:\Game\SilverMoonMS\SilverMoonMS-Server\tools\msvc -Python <python.exe>
 ```
 
 需要 MSVC x86、Windows SDK、Python 3；GPU 参考比较额外需要 NumPy。

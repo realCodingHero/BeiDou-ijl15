@@ -1,8 +1,8 @@
 param(
- [string]$Client='C:\Game\BeiDou-Client-research',
- [string]$ToolchainRoot='C:\Game\BeiDou-Server\tools\msvc',
- [string]$MapleLibDirectory='C:\Game\BeiDou-Server\tools\WzBridge\bin\Release\net10.0-windows',
- [string]$WzInclude='C:\Game\BeiDou-Server\tools\kaentake-src\external\WzLib\include'
+ [string]$Client='C:\Game\SilverMoonMS\SilverMoonMS-Client-research',
+ [string]$ToolchainRoot='C:\Game\SilverMoonMS\SilverMoonMS-Server\tools\msvc',
+ [string]$MapleLibDirectory='C:\Game\SilverMoonMS\SilverMoonMS-Server\tools\WzBridge\bin\Release\net10.0-windows',
+ [string]$WzInclude='C:\Game\SilverMoonMS\SilverMoonMS-Server\tools\kaentake-src\external\WzLib\include'
 )
 $ErrorActionPreference='Stop'
 # Verify the actual executable before compiling the native ABI fixture.

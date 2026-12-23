@@ -1,8 +1,8 @@
 param(
-    [string]$ToolchainRoot = 'C:\Game\BeiDou-Server\tools\msvc',
-    [string]$KaentakeRoot = 'C:\Game\BeiDou-Server\tools\kaentake-src',
-    [string]$CMake = 'C:\Game\BeiDou-Server\tools\pybuild\cmake\data\bin\cmake.exe',
-    [string]$Ninja = 'C:\Game\BeiDou-Server\tools\pybuild\bin\ninja.exe'
+    [string]$ToolchainRoot = 'C:\Game\SilverMoonMS\SilverMoonMS-Server\tools\msvc',
+    [string]$KaentakeRoot = 'C:\Game\SilverMoonMS\SilverMoonMS-Server\tools\kaentake-src',
+    [string]$CMake = 'C:\Game\SilverMoonMS\SilverMoonMS-Server\tools\pybuild\cmake\data\bin\cmake.exe',
+    [string]$Ninja = 'C:\Game\SilverMoonMS\SilverMoonMS-Server\tools\pybuild\bin\ninja.exe'
 )
 $ErrorActionPreference = 'Stop'
 $repoRoot = Split-Path -Parent $PSScriptRoot
