@@ -1,6 +1,6 @@
 param(
- [string]$Data='C:\Game\BeiDou-Client-research\Data',
- [string]$MapleLibPath='C:\Game\BeiDou-Server\tools\WzBridge\bin\Release\net10.0-windows\MapleLib.dll',
+ [string]$Data='C:\Game\SilverMoonMS\SilverMoonMS-Client-research\Data',
+ [string]$MapleLibPath='C:\Game\SilverMoonMS\SilverMoonMS-Server\tools\WzBridge\bin\Release\net10.0-windows\MapleLib.dll',
  [string]$OutputDirectory=(Join-Path $PSScriptRoot '..\out\map-scenery')
 )
 # Read metadata only. Never save IMG/WZ or include moving actors in map bounds.

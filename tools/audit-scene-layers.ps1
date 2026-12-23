@@ -1,6 +1,6 @@
 ﻿param(
- [string]$Data='C:\Game\BeiDou-Client-research\Data',
- [string]$MapleLibPath='C:\Game\BeiDou-Server\tools\WzBridge\bin\Release\net10.0-windows\MapleLib.dll',
+ [string]$Data='C:\Game\SilverMoonMS\SilverMoonMS-Client-research\Data',
+ [string]$MapleLibPath='C:\Game\SilverMoonMS\SilverMoonMS-Server\tools\WzBridge\bin\Release\net10.0-windows\MapleLib.dll',
  [string]$OutputDirectory=(Join-Path $PSScriptRoot '..\out\scene-audit')
 )
 # Read-only source IMG inventory. Outputs are reports only; never save WZ data.

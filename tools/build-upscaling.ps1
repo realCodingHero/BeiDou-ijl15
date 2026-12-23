@@ -1,5 +1,5 @@
 param(
-    [string]$ToolchainRoot = 'C:\Game\BeiDou-Server\tools\msvc',
+    [string]$ToolchainRoot = 'C:\Game\SilverMoonMS\SilverMoonMS-Server\tools\msvc',
     [string]$Python = 'C:\Users\trans\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe',
     [switch]$SkipGpuTests
 )

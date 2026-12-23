@@ -1,6 +1,6 @@
 param(
-    [string]$MapDirectory = 'C:\Game\BeiDou-Client-research\Data\Map\Map',
-    [string]$MapleLibPath = 'C:\Game\BeiDou-Server\tools\WzBridge\bin\Release\net10.0-windows\MapleLib.dll',
+    [string]$MapDirectory = 'C:\Game\SilverMoonMS\SilverMoonMS-Client-research\Data\Map\Map',
+    [string]$MapleLibPath = 'C:\Game\SilverMoonMS\SilverMoonMS-Server\tools\WzBridge\bin\Release\net10.0-windows\MapleLib.dll',
     [string]$OutputPath = (Join-Path $PSScriptRoot '..\out\map-viewports.json')
 )
 # Read-only asset inventory. Never saves WzImage objects or changes map files.

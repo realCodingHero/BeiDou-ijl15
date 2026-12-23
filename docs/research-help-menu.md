@@ -71,8 +71,8 @@ serialized format, not just whether MapleLib can render the resulting image.
 Run in PowerShell 7 with the existing WzBridge MapleLib and x86 MSVC toolchain:
 
 ```powershell
-./tools/build-help-menu-resources.ps1 -SourceClientPath C:\Game\BeiDou-Client-research
-./tools/build-window-scaling.ps1 -ToolchainRoot C:\Game\BeiDou-Server\tools\msvc
+./tools/build-help-menu-resources.ps1 -SourceClientPath C:\Game\SilverMoonMS\SilverMoonMS-Client-research
+./tools/build-window-scaling.ps1 -ToolchainRoot C:\Game\SilverMoonMS\SilverMoonMS-Server\tools\msvc
 ./tools/install-help-menu-research.ps1
 ```
 
