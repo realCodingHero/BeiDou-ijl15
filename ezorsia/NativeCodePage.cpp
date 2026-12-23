@@ -1,4 +1,5 @@
 #include <windows.h>
+#include <cstddef>
 #include <string>
 #include "NativeCodePage.h"
 #include "detours.h"
@@ -33,6 +34,9 @@ decltype(&GetLocaleInfoA) realGetLocaleInfoA;
 decltype(&CreateWindowExA) realCreateWindowExA;
 decltype(&DefWindowProcA) realDefWindowProcA;
 decltype(&MessageBoxA) realMessageBoxA;
+decltype(&CreateFontIndirectExW) realCreateFontIndirectExW;
+decltype(&CreateFontIndirectW) realCreateFontIndirectW;
+decltype(&CreateFontW) realCreateFontW;
 
 int WINAPI MultiByteToWideCharHook(UINT page, DWORD flags, LPCCH in, int inSize, LPWSTR out, int outSize) {
     return realMultiByteToWideChar(Page(page), flags, in, inSize, out, outSize);
@@ -90,6 +94,31 @@ HWND WINAPI CreateWindowExAHook(DWORD exStyle, LPCSTR className, LPCSTR title, D
 }
 int WINAPI MessageBoxAHook(HWND window, LPCSTR text, LPCSTR caption, UINT type) {
     return MessageBoxW(window, text ? Wide(text).c_str() : nullptr, caption ? Wide(caption).c_str() : nullptr, type);
+}
+
+// The client asks for Arial with the default character set, which means the system language:
+// without this a Japanese Windows draws Chinese text with Japanese glyphs instead of SimSun.
+HFONT WINAPI CreateFontIndirectExWHook(const ENUMLOGFONTEXDVW* font) {
+    if (!font || font->elfEnumLogfontEx.elfLogFont.lfCharSet != DEFAULT_CHARSET) return realCreateFontIndirectExW(font);
+    ENUMLOGFONTEXDVW copy;
+    // Callers may pass a design vector shorter than the declared maximum.
+    const size_t used = offsetof(ENUMLOGFONTEXDVW, elfDesignVector) + offsetof(DESIGNVECTOR, dvValues) +
+        min(font->elfDesignVector.dvNumAxes, static_cast<DWORD>(MM_MAX_NUMAXES)) * sizeof(LONG);
+    memcpy(&copy, font, used);
+    copy.elfEnumLogfontEx.elfLogFont.lfCharSet = GB2312_CHARSET;
+    return realCreateFontIndirectExW(&copy);
+}
+// These two do not go through the function above; the A versions do.
+HFONT WINAPI CreateFontIndirectWHook(const LOGFONTW* font) {
+    if (!font || font->lfCharSet != DEFAULT_CHARSET) return realCreateFontIndirectW(font);
+    LOGFONTW copy = *font;
+    copy.lfCharSet = GB2312_CHARSET;
+    return realCreateFontIndirectW(&copy);
+}
+HFONT WINAPI CreateFontWHook(int height, int width, int escapement, int orientation, int weight, DWORD italic, DWORD underline,
+    DWORD strikeOut, DWORD charSet, DWORD outPrecision, DWORD clipPrecision, DWORD quality, DWORD pitch, LPCWSTR face) {
+    return realCreateFontW(height, width, escapement, orientation, weight, italic, underline, strikeOut,
+        charSet == DEFAULT_CHARSET ? GB2312_CHARSET : charSet, outPrecision, clipPrecision, quality, pitch, face);
 }
 
 // ntdll converts file names, window messages and other "A" arguments by itself, with the system
@@ -173,6 +202,7 @@ bool NativeCodePage::Install() {
     if (DetourTransactionBegin() != NO_ERROR) return false;
     DetourUpdateThread(GetCurrentThread());
 #define ATTACH(module, name) Attach(module, kernel32, #name, real##name, &name##Hook)
+#define ATTACH_GDI(name) Attach(GetModuleHandleW(L"gdi32full.dll"), GetModuleHandleW(L"gdi32.dll"), #name, real##name, &name##Hook)
     const bool attached =
         ATTACH(base, MultiByteToWideChar) && ATTACH(base, WideCharToMultiByte) && ATTACH(base, GetACP) && ATTACH(base, GetOEMCP) &&
         ATTACH(base, GetCPInfo) && ATTACH(base, IsDBCSLeadByte) && ATTACH(base, IsDBCSLeadByteEx) &&
@@ -180,9 +210,11 @@ bool NativeCodePage::Install() {
         ATTACH(base, GetUserDefaultLangID) && ATTACH(base, GetSystemDefaultLangID) &&
         ATTACH(base, LCMapStringA) && ATTACH(base, CompareStringA) && ATTACH(base, GetStringTypeExA) && ATTACH(base, GetLocaleInfoA) &&
         ATTACH(user32, CreateWindowExA) && ATTACH(user32, DefWindowProcA) && ATTACH(user32, MessageBoxA) &&
+        ATTACH_GDI(CreateFontIndirectExW) && ATTACH_GDI(CreateFontIndirectW) && ATTACH_GDI(CreateFontW) &&
         ATTACH(ntdll, RtlMultiByteToUnicodeN) && ATTACH(ntdll, RtlMultiByteToUnicodeSize) &&
         ATTACH(ntdll, RtlUnicodeToMultiByteN) && ATTACH(ntdll, RtlUnicodeToMultiByteSize) &&
         ATTACH(ntdll, RtlAnsiStringToUnicodeString);
+#undef ATTACH_GDI
 #undef ATTACH
     if (!attached) { DetourTransactionAbort(); return false; }
     return DetourTransactionCommit() == NO_ERROR;

@@ -21,7 +21,7 @@ try {
     $env:LIB = (@((Join-Path $vcRoot 'lib\x86'), (Join-Path $sdkRoot "Lib\$sdkVersion\ucrt\x86"), (Join-Path $sdkRoot "Lib\$sdkVersion\um\x86")) -join ';')
     $common = @('/nologo','/O2','/MD','/EHsc','/std:c++17','/W3','/source-charset:gbk','/execution-charset:gbk','/DWIN32','/D_WINDOWS','/D_CRT_SECURE_NO_WARNINGS',('/I' + (Join-Path $repoRoot 'ezorsia')))
     $detours = Join-Path $repoRoot 'detours\detours.lib'
-    & $compiler @common (Join-Path $repoRoot 'tests\NativeCodePageTests.cpp') (Join-Path $repoRoot 'ezorsia\NativeCodePage.cpp') ('/Fo' + $testDir + '\') /link /MACHINE:X86 $detours user32.lib ('/OUT:' + (Join-Path $testDir 'NativeCodePageTests.exe'))
+    & $compiler @common (Join-Path $repoRoot 'tests\NativeCodePageTests.cpp') (Join-Path $repoRoot 'ezorsia\NativeCodePage.cpp') ('/Fo' + $testDir + '\') /link /MACHINE:X86 $detours user32.lib gdi32.lib ('/OUT:' + (Join-Path $testDir 'NativeCodePageTests.exe'))
     if ($LASTEXITCODE -ne 0) { throw 'Native code page test build failed' }
     & (Join-Path $testDir 'NativeCodePageTests.exe')
     if ($LASTEXITCODE -ne 0) { throw 'Native code page tests failed' }
