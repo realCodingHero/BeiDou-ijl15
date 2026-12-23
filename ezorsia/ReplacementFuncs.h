@@ -982,7 +982,7 @@ KeyValuePair newKeyValuePairs[] = {
     {941, "请选择...."},
     {942, "男"},
     {943, "女"},
-    {1163, "北斗"},
+    {1163, "銀月冒险岛 SilverMoonMS"},
     {1369, "您所选择的游戏区人数较多，建议您选择其他区创建角色或进行游戏"},
     {1370, "您所选择的游戏区已经人满，请您选择其他区创建角色或进行游戏"},
     {1392, "广告窗被关掉。"},
@@ -2106,7 +2106,7 @@ bool Hook_StringPool__GetString(bool bEnable)	//hook stringpool modification //t
 		auto ret = _StringPool__GetString(pThis, edx, result, nIdx, formal);
         if (nIdx == 1163)
         {
-            *ret = "BeiDou";
+            *ret = "銀月冒险岛 SilverMoonMS";
         }
 		switch (nIdx)
 		{

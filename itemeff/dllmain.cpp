@@ -1,7 +1,7 @@
 #include "pch.h"
 #include "itemeff_patch.h"
 
-extern "C" __declspec(dllexport) void BeiDouItemEffVersion() {
+extern "C" __declspec(dllexport) void SilverMoonItemEffVersion() {
 }
 
 BOOL WINAPI DllMain(HINSTANCE hModule, DWORD reason, LPVOID reserved) {

@@ -48,12 +48,12 @@ Direct3D [StretchRect](https://learn.microsoft.com/en-us/windows/win32/api/d3d9/
 对照相同地图的文字、人物、复杂技能场景，以及窗口与 Alt+Enter 真正全屏的效果。
 帧时间每五秒持续记录；全屏绕过此窗口统计，不把两者混为同一测量。
 清晰度和实际流畅度通过后再决定正式部署。若要回退，退出 research，恢复本次备份的
-`BeiDouUpscale.dll` 与 `config.ini`；不覆盖当前正式客户端的配置。
+`SilverMoonUpscale.dll` 与 `config.ini`；不覆盖当前正式客户端的配置。
 
 2026-09-14 已部署 research 候选模块，SHA256 为
 `86a1a514ce5f39baf8c886c492e42b2b5347a4a1e6483167f50375850520b518`，
 备份位于 research 的 `upscaling-backups/20260914-135756-122877`。
-原有 `ijl15.dll`、`BeiDouItemEff.dll` 和 `[upscaling]` 以外的配置字节均已核对未变。
+原有 `ijl15.dll`、`SilverMoonItemEff.dll` 和 `[upscaling]` 以外的配置字节均已核对未变。
 
 13:59:36 启动的 research 日志确认 `1920x1080 -> 3612x2032`、`CuNNy=no`、
 `backend=single-pass-linear`。启动阶段最大间隔 511.86 ms；随后连续八个五秒区间
@@ -104,5 +104,5 @@ GPU 扫描输出之后显示器使用的具体滤波器。用户已确认清晰�
 `algorithm=linear`、`max_fps=60`，保留正式版的 `diagnostics=false`。
 部署备份为正式目录下的 `upscaling-backups/20260914-171700-398681`，包含原 DLL、
 原配置与安装清单。部署时客户端已退出。核对确认正式与 research 模块 SHA256 相同，
-原有 `ijl15.dll`、`BeiDouItemEff.dll` 未变；除 `[upscaling]` 中部署涉及的
+原有 `ijl15.dll`、`SilverMoonItemEff.dll` 未变；除 `[upscaling]` 中部署涉及的
 `enabled/algorithm/quality` 三项外，INI 字节保持一致。正式版下次启动加载新模块。

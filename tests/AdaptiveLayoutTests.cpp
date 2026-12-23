@@ -10,7 +10,7 @@ int main() {
     SetRenderSize(1920, 1080);
     ConfigureLogin(true);
     assert(!UseWideLoginFrame() && nLoginFrameX == -960 && nLoginFrameY == -540);
-    BeiDouEnableLoginViewportV1();
+    SilverMoonEnableLoginViewportV1();
     assert(UseWideLoginFrame() && nLoginFrameX == -640 && nLoginFrameY == -360);
 
     // Exercise the actual stage discriminator and the versioned DLL contract.
@@ -20,12 +20,12 @@ int main() {
     SetStageSlotForTesting(stage);
     RECT rect{};
     *stage = &field;
-    assert(!BeiDouQueryLoginViewportV1(1920, 1080, &rect));
+    assert(!SilverMoonQueryLoginViewportV1(1920, 1080, &rect));
     *stage = &login;
-    assert(BeiDouQueryLoginViewportV1(1920, 1080, &rect));
+    assert(SilverMoonQueryLoginViewportV1(1920, 1080, &rect));
     assert(rect.left == 320 && rect.top == 180 && rect.right == 1600 && rect.bottom == 900);
-    assert(!BeiDouQueryLoginViewportV1(1280, 720, &rect));
-    assert(!BeiDouQueryLoginViewportV1(1920, 1080, nullptr));
+    assert(!SilverMoonQueryLoginViewportV1(1280, 720, &rect));
+    assert(!SilverMoonQueryLoginViewportV1(1920, 1080, nullptr));
     HWND window = CreateWindowExW(0, L"STATIC", L"", WS_POPUP, 0, 0, 1, 1,
         nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
     assert(window);

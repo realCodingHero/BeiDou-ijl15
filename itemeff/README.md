@@ -12,7 +12,7 @@ checkout path as `KAENTAKE_ROOT` to CMake, or `-KaentakeRoot` to
 `tools/build-itemeff.ps1`. Preserve the upstream notices and terms when obtaining
 and distributing those dependencies.
 
-The crash at `BeiDouItemEff.dll+0x1427` is a COM Release during destruction of the
+The crash at `SilverMoonItemEff.dll+0x1427` is a COM Release during destruction of the
 global cape-property map. The dump's frame chain goes through the global map
 destructor at `+0x17bc0` and CRT teardown. Its process differs from the separate
 resolution instruction crash.
@@ -30,4 +30,4 @@ the resource, then unloads the DLL. Twenty cycles pass. The previous map would
 retain 407 references and fail the test before teardown.
 
 Build with `tools/build-itemeff.ps1`. The deployable module is
-`out/itemeff/BeiDouItemEff.dll`; the separate fixture DLL must never be deployed.
+`out/itemeff/SilverMoonItemEff.dll`; the separate fixture DLL must never be deployed.

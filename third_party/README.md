@@ -26,7 +26,7 @@ Files are copied unmodified from `magpie/CuNNy-fast-NVL.hlsl` and
 The upstream repository LICENSE says LGPL-3.0 and is retained as `cunny/LICENSE`.
 The two shader file headers explicitly say GPL-3.0-or-later; their notices are
 preserved and the GNU GPL v3 text is included as `cunny/COPYING`. This integration
-retains those terms for the model code. The surrounding BeiDou project retains
+retains those terms for the model code. The surrounding SilverMoonMS project retains
 its existing AGPL v3 license in the repository root.
 
 `tools/generate-cunny.py` translates the four convolution stages to ps_3_0,

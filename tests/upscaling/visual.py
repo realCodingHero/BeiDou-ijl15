@@ -12,7 +12,7 @@ if sys.argv[2] == 'prepare':
     for top, bg, fg in [(0, '#f4f0dc', '#101010'), (150, '#18243c', '#ffffff')]:
         d.rectangle((0, top, 1279, top+149), fill=bg)
         for i, size in enumerate([12, 14, 16, 20]):
-            d.text((16, top+8+i*33), '冒险岛 北斗 任务说明：攻击力 +128  经验值 123456789  MapleStory',
+            d.text((16, top+8+i*33), '銀月冒险岛 任务说明：攻击力 +128  经验值 123456789  MapleStory',
                    font=ImageFont.truetype(font_path, size), fill=fg)
     for x in range(16, 400, 8):
         d.line((x, 340, x+220, 650), fill='white', width=1)

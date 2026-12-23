@@ -35,7 +35,7 @@ bool UpscaleLoader::Install(HMODULE owner, bool enabled) {
         const DWORD length = GetModuleFileNameW(owner, modulePath, MAX_PATH);
         if (!length || length >= MAX_PATH) return false;
         wchar_t* leaf = wcsrchr(modulePath, L'\\');
-        if (!leaf || wcscpy_s(leaf + 1, MAX_PATH - (leaf + 1 - modulePath), L"BeiDouUpscale.dll")) return false;
+        if (!leaf || wcscpy_s(leaf + 1, MAX_PATH - (leaf + 1 - modulePath), L"SilverMoonUpscale.dll")) return false;
         const DWORD attributes = GetFileAttributesW(modulePath);
         if (attributes == INVALID_FILE_ATTRIBUTES || (attributes & FILE_ATTRIBUTE_DIRECTORY)) return true;
     }
