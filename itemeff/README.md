@@ -1,7 +1,7 @@
 # ItemEff lifetime fix
 
 This directory contains the existing local cape-effect compatibility module,
-previously built from `BeiDou-Server/tools/beidou-itemeff`. That build's SHA256
+previously built from `SilverMoonMS-Server/tools/silvermoon-itemeff`. That build's SHA256
 `b2a6f5660652ec6022b45c2f347c7c4fc0ca1fc1af5e47f866910d3882e271a8`
 matches both clients' module from before this fix.
 
