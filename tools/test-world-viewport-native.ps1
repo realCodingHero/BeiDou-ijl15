@@ -1,7 +1,7 @@
 ﻿param(
- [string]$Client='C:\Game\BeiDou-Client-research',
- [string]$ToolchainRoot='C:\Game\BeiDou-Server\tools\msvc',
- [string]$WzInclude='C:\Game\BeiDou-Server\tools\kaentake-src\external\WzLib\include'
+ [string]$Client='C:\Game\SilverMoonMS\SilverMoonMS-Client-research',
+ [string]$ToolchainRoot='C:\Game\SilverMoonMS\SilverMoonMS-Server\tools\msvc',
+ [string]$WzInclude='C:\Game\SilverMoonMS\SilverMoonMS-Server\tools\kaentake-src\external\WzLib\include'
 )
 $ErrorActionPreference='Stop'
 $repoRoot=Split-Path -Parent $PSScriptRoot

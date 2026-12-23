@@ -37,10 +37,10 @@ CuNNy 模型、滤波器、60 帧控制、窗口/鼠标处理和客户端数据�
 ## 构建与验证
 
 ```powershell
-python -B tools/audit-resolution-patches.py --exe C:\Game\BeiDou-Client\SilverMoonMS.exe --capstone-path <existing-python-packages>
-.\tools\build-patch-integrity.ps1 -ClientExe C:\Game\BeiDou-Client\SilverMoonMS.exe
-.\tools\build-window-scaling.ps1 -ToolchainRoot C:\Game\BeiDou-Server\tools\msvc
-.\tools\build-itemeff.ps1 -KaentakeRoot C:\Game\BeiDou-Server\tools\kaentake-src
+python -B tools/audit-resolution-patches.py --exe C:\Game\SilverMoonMS\SilverMoonMS-Client\SilverMoonMS.exe --capstone-path <existing-python-packages>
+.\tools\build-patch-integrity.ps1 -ClientExe C:\Game\SilverMoonMS\SilverMoonMS-Client\SilverMoonMS.exe
+.\tools\build-window-scaling.ps1 -ToolchainRoot C:\Game\SilverMoonMS\SilverMoonMS-Server\tools\msvc
+.\tools\build-itemeff.ps1 -KaentakeRoot C:\Game\SilverMoonMS\SilverMoonMS-Server\tools\kaentake-src
 ```
 
 仅在人工审计新增补丁后使用 `--write` 更新清单；不要把未知客户端字节自动登记
@@ -62,7 +62,7 @@ python -B tools/audit-resolution-patches.py --exe C:\Game\BeiDou-Client\SilverMo
 退出目标客户端后运行：
 
 ```powershell
-python -B tools/deploy-client-stability.py --client C:\Game\BeiDou-Client-research
+python -B tools/deploy-client-stability.py --client C:\Game\SilverMoonMS\SilverMoonMS-Client-research
 ```
 
 脚本验证 EXE 哈希，备份并更新 `ijl15.dll`、`SilverMoonItemEff.dll`，保留配置和现有
@@ -72,7 +72,7 @@ python -B tools/deploy-client-stability.py --client C:\Game\BeiDou-Client-resear
 2026-09-14 用户确认 research 客户端测试通过，并授权同步正式版。research 的
 `patch-integrity.log` 在 12:57:13 记录全部签名通过及补丁应用成功。
 
-正式目录 `C:\Game\BeiDou-Client` 已通过同一脚本更新，使用 research 实机验收的
+正式目录 `C:\Game\SilverMoonMS\SilverMoonMS-Client` 已通过同一脚本更新，使用 research 实机验收的
 原二进制文件，未重新编译。两个 DLL 的 SHA256 均与 research 一致：
 
 - `ijl15.dll`：`d030dfe1b1be168650a1f86afc9bcab6e5b1a7b20d4c9f6b7f42a3781431ddd7`
