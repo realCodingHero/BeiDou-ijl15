@@ -51,11 +51,11 @@ def main():
     root = Path(__file__).resolve().parents[1]
     client = args.client.resolve(strict=True)
     config = client/'config.ini'
-    if not (client/'BeiDou.exe').is_file() or not config.is_file():
-        raise SystemExit('Expected an existing BeiDou client directory')
+    if not (client/'SilverMoonMS.exe').is_file() or not config.is_file():
+        raise SystemExit('Expected an existing SilverMoon client directory')
     if (client/'d3d8.dll').exists():
         raise SystemExit('An application-local d3d8.dll conflicts with this client; remove that wrapper first')
-    binaries = {'BeiDouUpscale.dll': root/'out/neural/BeiDouUpscale.dll',
+    binaries = {'SilverMoonUpscale.dll': root/'out/neural/SilverMoonUpscale.dll',
                 'ijl15.dll': root/'out/window-scaling/ijl15.dll'}
     if args.module_only:
         del binaries['ijl15.dll']
@@ -80,7 +80,7 @@ def main():
                 'algorithm': args.algorithm, 'module_only': args.module_only, 'direct_output': args.direct_output}
     notices = client/'upscaling-licenses'
     notices.mkdir(exist_ok=True)
-    for source, target in [('LICENSE','BeiDou-AGPL-3.0.txt'), ('third_party/d3d8to9/LICENSE.md','d3d8to9-BSD-2-Clause.txt'),
+    for source, target in [('LICENSE','SilverMoonMS-AGPL-3.0.txt'), ('third_party/d3d8to9/LICENSE.md','d3d8to9-BSD-2-Clause.txt'),
                            ('third_party/cunny/LICENSE','CuNNy-LGPL-3.0.txt'), ('third_party/cunny/COPYING','CuNNy-GPL-3.0.txt'),
                            ('third_party/README.md','THIRD-PARTY.md')]:
         shutil.copy2(root/source, notices/target)

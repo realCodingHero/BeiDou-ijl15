@@ -65,7 +65,7 @@ int main(int argc,char** argv) {
     frame();
     Require(!GetPropW(window,BorderlessViewport::PresentedProperty),"framed return clears borderless input contract");
     if (setLogin) {
-        const wchar_t* property=L"BeiDou.LoginViewport.v1";
+        const wchar_t* property=L"SilverMoon.LoginViewport.v1";
         frame(); Require(GetPropW(window,property)!=nullptr,"version handshake activates login crop and input");
         setLogin(FALSE); frame(); Require(GetPropW(window,property)==nullptr,"enter field removes login crop/input");
         setLogin(TRUE); frame(); Require(GetPropW(window,property)!=nullptr,"return to login restores crop");

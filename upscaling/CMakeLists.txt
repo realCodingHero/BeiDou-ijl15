@@ -27,4 +27,4 @@ target_compile_definitions(d3d8 PRIVATE D3D8TO9NOLOG NOMINMAX _CRT_SECURE_NO_WAR
 target_compile_options(d3d8 PRIVATE /W3 /EHsc /utf-8)
 target_link_libraries(d3d8 PRIVATE d3d9 user32 gdi32 advapi32)
 
-set_target_properties(d3d8 PROPERTIES OUTPUT_NAME "BeiDouUpscale")
+set_target_properties(d3d8 PROPERTIES OUTPUT_NAME "SilverMoonUpscale")

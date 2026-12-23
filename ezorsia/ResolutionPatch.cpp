@@ -214,7 +214,7 @@ bool Batch::Apply(std::string& error) {
 }
 
 void Report(bool success, const std::string& message) {
-    OutputDebugStringA((std::string(success ? "BeiDou patch OK: " : "BeiDou patch ERROR: ")+message+"\n").c_str());
+    OutputDebugStringA((std::string(success ? "SilverMoon patch OK: " : "SilverMoon patch ERROR: ")+message+"\n").c_str());
     wchar_t path[MAX_PATH]{};
     const DWORD length = GetModuleFileNameW(nullptr, path, MAX_PATH);
     if (!length || length >= MAX_PATH) return;

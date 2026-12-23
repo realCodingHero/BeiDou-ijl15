@@ -177,7 +177,7 @@ static void ExecuteLayoutCaves() {
     assert(frame[-0x34/4] == 0x12345678 && frame[-0x3c/4] == 0x76543210);
     assert(observedEax == 0x12345678 && observedEbx == 0x76543210);
 
-    AdaptiveLayout::ConfigureLogin(true); BeiDouEnableLoginViewportV1();
+    AdaptiveLayout::ConfigureLogin(true); SilverMoonEnableLoginViewportV1();
     DWORD source = 0x98765432, destination = 0;
     resume = loginFrameResume;
     loginFrameResume = reinterpret_cast<DWORD>(&LoginReturnFixture);
