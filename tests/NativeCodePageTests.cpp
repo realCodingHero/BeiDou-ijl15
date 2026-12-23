@@ -49,6 +49,10 @@ int main() {
     char read[64] = {}; GetWindowTextA(window, read, 64); Check("GetWindowText", !strcmp(read, kText));
     HWND edit = CreateWindowExA(0, "EDIT", "", WS_POPUP, 0, 0, 100, 20, nullptr, nullptr, type.hInstance, nullptr);
     SendMessageW(edit, WM_CHAR, 0x9280, 1); memset(read, 0, sizeof read); GetWindowTextA(edit, read, 64); Check("typed character", !strcmp(read, "\xE3\x79"));
+    HFONT font = CreateFontW(-12, 0, 0, 0, 400, 0, 0, 0, DEFAULT_CHARSET, 0, 0, 0, 0, L"Arial"); HDC dc = CreateCompatibleDC(nullptr); HGDIOBJ old = SelectObject(dc, font);
+    WORD glyphs[2]; GetGlyphIndicesW(dc, L"\x5C9B\x9280", 2, glyphs, GGI_MARK_NONEXISTING_GLYPHS);
+    wchar_t face[64] = {}; GetTextFaceW(dc, 64, face); printf("font %ls charset %d glyphs %x %x\n", face, GetTextCharset(dc), glyphs[0], glyphs[1]);
+    Check("Chinese font", GetTextCharset(dc) == GB2312_CHARSET && glyphs[0] != 0xFFFF && glyphs[1] != 0xFFFF); SelectObject(dc, old); DeleteDC(dc); DeleteObject(font);
     DestroyWindow(edit); DestroyWindow(window);
     printf(failures ? "%d FAILED\n" : "all passed\n", failures);
     return failures;
