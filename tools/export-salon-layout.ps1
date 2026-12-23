@@ -9,9 +9,9 @@
 # paths are relative to the item's own img ("default/hair"); a path starting with '/' is relative
 # to Character.wz (a UOL into another img).
 param(
-    [string]$Client = 'C:\Game\MoonkidsMS\BeiDou-Client-research',
+    [string]$Client = 'C:\Game\SilverMoonMS\SilverMoonMS-Client-research',
     [string]$Out = (Join-Path (Split-Path -Parent $PSScriptRoot) 'resources\SalonLayout.txt'),
-    [string]$MapleLibDirectory = 'C:\Game\MoonkidsMS\BeiDou-Server\tools\WzBridge\bin\Release\net10.0-windows'
+    [string]$MapleLibDirectory = 'C:\Game\SilverMoonMS\SilverMoonMS-Server\tools\WzBridge\bin\Release\net10.0-windows'
 )
 $ErrorActionPreference = 'Stop'
 foreach ($x in Get-ChildItem $MapleLibDirectory -Filter *.dll) { try { [void][Reflection.Assembly]::LoadFrom($x.FullName) } catch {} }

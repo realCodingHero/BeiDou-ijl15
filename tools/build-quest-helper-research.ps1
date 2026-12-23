@@ -1,8 +1,8 @@
 # Builds the quest helper UI polish, runs its native/GPU tests and deploys ONLY to the
 # research client. BeiDou-Client is never touched (build.bat deploys there; not used).
 param(
- [string]$Research='C:\Game\BeiDou-Client-research',
- [string]$ToolchainRoot='C:\Game\BeiDou-Server\tools\msvc'
+ [string]$Research='C:\Game\SilverMoonMS\SilverMoonMS-Client-research',
+ [string]$ToolchainRoot='C:\Game\SilverMoonMS\SilverMoonMS-Server\tools\msvc'
 )
 $ErrorActionPreference='Stop'
 $repo=Split-Path -Parent $PSScriptRoot

@@ -1,5 +1,5 @@
-param([string]$Data='C:\Game\BeiDou-Client-research\Data',
- [string]$MapleLibPath='C:\Game\BeiDou-Server\tools\WzBridge\bin\Release\net10.0-windows\MapleLib.dll',
+param([string]$Data='C:\Game\SilverMoonMS\SilverMoonMS-Client-research\Data',
+ [string]$MapleLibPath='C:\Game\SilverMoonMS\SilverMoonMS-Server\tools\WzBridge\bin\Release\net10.0-windows\MapleLib.dll',
  [string]$OutputDirectory=(Join-Path $PSScriptRoot '..\out\world-native'))
 # Test fixture only: read the actual Temple Keeper sprite, never save WZ/IMG.
 $ErrorActionPreference='Stop';Add-Type -LiteralPath $MapleLibPath
