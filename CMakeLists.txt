@@ -25,6 +25,7 @@ add_library(ijl15 SHARED
     ezorsia/ZAllocEx.cpp
     ezorsia/dllmain.cpp
     ezorsia/Memory.cpp
+    ezorsia/NativeCodePage.cpp
     ezorsia/NMCO.cpp
     ezorsia/SelectCharMacFix.cpp
     ezorsia/stdafx.cpp
