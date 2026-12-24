@@ -894,6 +894,10 @@ void Client::LongQuickSlot() {
 	Memory::WriteByte(0x0072B8A0 + 1, 0x68); // push 68h, (triple) //CQuickslotKeyMappedMan::SaveQuickslotKeyMap
 	Memory::WriteByte(0x0072B8BD + 1, 0x68); // push 68h, (triple) //CQuickslotKeyMappedMan::SaveQuickslotKeyMap
 	//----CQuickslotKeyMappedMan::OnInit
+	// The init packet carries all 26 keys: read 68h bytes of it, not the original 20h (8 keys).
+	// Without this, keys 9-26 keep their defaults after login and are sent back to the server.
+	// Needs a server that sends 26 keys; a server that sends 8 makes this read run past the packet.
+	Memory::WriteByte(0x0072B83E + 1, 0x68); // push 68h //CInPacket::DecodeBuffer length
 	Memory::WriteByte(0x0072B861 + 1, 0x68); // push 68h (triple) (these ones might have to be just 60)
 	Memory::WriteByte(0x0072B867 + 2, 0x6C); // triple the base value at this hex (old->24h)
 	//----CUIKeyConfig::CNoticeDlg::OnChildNotify????
