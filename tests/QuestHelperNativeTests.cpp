@@ -934,30 +934,33 @@ int main(int argc,char** argv) {
             // The button follows the page and sends one quote request; elsewhere the native handler runs.
             userInfoButton=reinterpret_cast<UserInfoButtonFn>(Native::Button);userInfoHit=reinterpret_cast<UserInfoHitFn>(Native::Hit);
             alignas(8) static unsigned char info[0x800]{};*reinterpret_cast<int*>(info+0x664)=901;presses=0;
-            for(int page=0;page<4;++page) {
-                *reinterpret_cast<int*>(info+0x660)=page;int y=PlaceTop(page)+9;botView.waiting=0;auto before=helper.sequence;
-                assert(y>=PlaceArtHeight[page] && UserInfoHit(info,nullptr,240,y,nullptr)==2 && UserInfoHit(info,nullptr,100,y,nullptr)==1 && UserInfoHit(info,nullptr,240,PlaceArtHeight[page]-8,nullptr)==1);
+            {int y=PlaceTop+9;botView.waiting=0;auto before=helper.sequence;
+                assert(y>=PlaceArtHeight && UserInfoHit(info,nullptr,240,y,nullptr)==2 && UserInfoHit(info,nullptr,100,y,nullptr)==1 && UserInfoHit(info,nullptr,240,PlaceArtHeight-8,nullptr)==1);
                 UserInfoMouse(info+4,nullptr,WM_LBUTTONDOWN,0,240,y);UserInfoMouse(info+4,nullptr,WM_LBUTTONUP,0,240,y);
                 assert(helper.sequence==before+1 && sentAction()==Profile && sentArg(8)==901 && presses==0);
-                char name[32];sprintf_s(name,"userinfo-%d.bmp",page);auto back=Skin(PlaceBackground(page));
-                if(back){Bitmap composed(PlaceWidth,PlaceArtHeight[page]+PlaceExtra);Sprite(composed,0,0,back);assert(PaintPlace(page));
-                    for(int py=0;py<PlaceHeight;++py)memcpy(composed.pixels+(PlaceTop(page)+py)*PlaceWidth,placePanel->pixels+py*PlaceWidth,PlaceWidth*4);Save(composed,directory/name);
+                if(auto back=Skin(PlaceBackground)){
                     // Without a place the footer gets its own bottom edge back and the added rows are empty.
-                    assert(PlaceFooter(page,false) && !memcmp(placePanel->pixels,back->pixels+(back->height-PlaceEdge)*PlaceWidth,PlaceEdge*PlaceWidth*4));
+                    assert(PlaceFooter(false) && !memcmp(placePanel->pixels,back->pixels+PlaceTop*PlaceWidth,PlaceEdge*PlaceWidth*4));
                     assert(std::all_of(placePanel->pixels+PlaceEdge*PlaceWidth,placePanel->pixels+PlaceHeight*PlaceWidth,[](DWORD c){return c==0;}));}
+                // The mount, pet and collection pages show neither the place nor its button.
+                for(int page=1;page<4;++page){*reinterpret_cast<int*>(info+0x660)=page;assert(!PlaceShown(info) && !OnPlaceButton(info,240,y) && UserInfoHit(info,nullptr,240,y,nullptr)==1);}
+                *reinterpret_cast<int*>(info+0x660)=0;assert(PlaceShown(info));
             }
             UserInfoMouse(info+4,nullptr,WM_LBUTTONDOWN,0,20,20);assert(presses==1);
             // Street and map are separate lines; long names and the other side of the channel text.
             assert(PlaceNames(L"金银岛 – 北部森林训练场IX").first==L"金银岛" && PlaceNames(L"金银岛 - 射手村").second==L"射手村" && PlaceNames(L"射手村").first.empty());
             {auto kept=botView.profile;botView.profile.mapName=L"金银岛 – 北部森林训练场IX";botView.profile.map=105040305;botView.profile.flags=PlaceWarpable;botView.profile.channel=1;*reinterpret_cast<int*>(info+0x660)=0;
-             if(Skin(PlaceBackground(0))){assert(PaintPlace(0));Save(*placePanel,directory/"userinfo-place.bmp");
-                botView.profile.mapName=L"绯红要塞 – 通往神圣密室的门廊 远征队入场 - 难度(高)";assert(PaintPlace(0));Save(*placePanel,directory/"userinfo-place-long.bmp");}
+             if(auto back=Skin(PlaceBackground)){
+                auto save=[&](const char* file){assert(PaintPlace());Bitmap composed(PlaceWidth,PlaceArtHeight+PlaceExtra);Sprite(composed,0,0,back);
+                    for(int py=0;py<PlaceHeight;++py)memcpy(composed.pixels+(PlaceTop+py)*PlaceWidth,placePanel->pixels+py*PlaceWidth,PlaceWidth*4);Save(composed,directory/file);};
+                save("userinfo-0.bmp");
+                botView.profile.mapName=L"绯红要塞 – 通往神圣密室的门廊 远征队入场 - 难度(高)";botView.profile.channel=2;botView.profile.flags|=PlaceOtherChannel;save("userinfo-long.bmp");}
              botView.profile=kept;}
             *reinterpret_cast<int*>(info+0x664)=77;assert(!PlaceShown(info) && UserInfoHit(info,nullptr,240,150,nullptr)==1 && UserInfoHit(info,nullptr,240,205,nullptr)==0); // someone else's window
-            botView.waiting=0;botView.profile.flags=PlaceSelf;*reinterpret_cast<int*>(info+0x664)=901;assert((!Skin(PlaceBackground(0)) || PaintPlace(0)) && placeButton.buttons.empty() && UserInfoHit(info,nullptr,240,PlaceTop(0)+9,nullptr)==1);
+            botView.waiting=0;botView.profile.flags=PlaceSelf;*reinterpret_cast<int*>(info+0x664)=901;assert((!Skin(PlaceBackground) || PaintPlace()) && placeButton.buttons.empty() && UserInfoHit(info,nullptr,240,PlaceTop+9,nullptr)==1);
             BotsFieldChange();assert(!botView.profile.id && !warpAskWindow.shown);helper.pending.clear();
         }
-        puts("PASS bots: job and level filters, both orders, typed and IME name search, list, reasons, quoted teleport dialog, moved bot, info window name/look, map line and button on every page");
+        puts("PASS bots: job and level filters, both orders, typed and IME name search, list, reasons, quoted teleport dialog, moved bot, info window name/look, place and button on its plain page");
     }
     // Verify writes into the ACTUAL v83 Canvas DLL, including tile boundaries.
     assert(SetCurrentDirectoryA(argv[1]));assert(SetDllDirectoryA(argv[1]));HMODULE pcom=LoadLibraryA("PCOM.dll");assert(pcom);
