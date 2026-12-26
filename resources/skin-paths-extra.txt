@@ -119,6 +119,3 @@ Character/Coat/01040002.img/info/icon
 Item/Etc/0402.img/04020007/info/icon
 Npc/1022004.img/stand/0
 UI/UIWindow.img/UserInfo/backgrnd
-UI/UIWindow.img/UserInfo/backgrnd2
-UI/UIWindow.img/UserInfo/backgrnd5
-UI/UIWindow.img/UserInfo/backgrnd7
