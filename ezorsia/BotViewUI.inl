@@ -1,5 +1,5 @@
 // Bot list page of the Maple Helper, the teleport confirmation it shares with the native
-// character info window (CUIUserInfo), and that window's map line and teleport button.
+// character info window (CUIUserInfo), and the place panel added under that window's footer.
 // Included by MapleHelperUI.inl inside its anonymous namespace. The server owns every rule and
 // price: a teleport always asks for a fresh quote first, then sends back what was confirmed.
 
@@ -326,7 +326,12 @@ void BotAskUpdate() {
 constexpr DWORD UserInfoInstance=0x00BEDCCC,UserPoolAddress=0x00BEBFA8;
 constexpr DWORD UserInfoSetCall=0x00A23818,UserInfoLookCall=0x00A2382A;
 constexpr DWORD UserInfoMethods=0x00B3BE64,UserInfoInput=0x00B3BE18;
-constexpr int PlaceLeft=64,PlaceTop=5,PlaceWidth=186,PlaceHeight=13,PlaceButtonLeft=199,PlaceButtonWidth=48,PlaceButtonHeight=17,PlaceButtonId=1;
+// The window is PlaceExtra pixels taller than its artwork: the native code builds its canvas from
+// these four heights (one per page), so moving, hit testing and page changes stay native.
+constexpr int PlaceExtra=40,PlaceEdge=5,PlaceWidth=275,PlaceHeight=PlaceExtra+PlaceEdge,PlaceButtonId=1;
+constexpr DWORD PlacePageHeight[]={0x008FFB62,0x008FFA72,0x008FF9F4,0x008FF970};
+constexpr int NativePageHeight[]={199,400,362,404},PlaceArtHeight[]={199,399,361,404};
+constexpr RECT PlaceLabel{8,2,57,18},PlaceStreet{59,2,215,18},PlaceStreetWide{59,2,267,18},PlaceName{8,21,267,37},PlaceButton{219,1,267,18};
 using UserInfoSetFn=void(__thiscall*)(void*,int,const char*,int,int,int,int,int,int,int);
 using UserInfoLookFn=int(__thiscall*)(void*,const void*);
 using UserInfoButtonFn=void(__thiscall*)(void*,unsigned,unsigned,int,int);
@@ -351,53 +356,84 @@ Window placeButton; // hover, press and the button's rectangle; never a native w
 bool userInfoRemote=false;
 int& UserInfoField(void* self,int offset){return *reinterpret_cast<int*>(static_cast<char*>(self)+offset);}
 bool PlaceShown(void* self){return botView.profile.id && UserInfoField(self,0x664)==botView.profile.id;}
-int PlaceButtonTop(int page){return page==0?177:page==1?378:page==2?340:382;}
+int PlacePage(void* self){return (std::max)(0,(std::min)(3,UserInfoField(self,0x660)));}
+int PlaceTop(int page){return PlaceArtHeight[page]-PlaceEdge;} // the panel replaces the footer's own bottom edge
 const wchar_t* PlaceBackground(int page) {
     return page==0?L"UI/UIWindow.img/UserInfo/backgrnd":page==1?L"UI/UIWindow.img/UserInfo/backgrnd2"
         :page==2?L"UI/UIWindow.img/UserInfo/backgrnd5":L"UI/UIWindow.img/UserInfo/backgrnd7";
 }
-// Starts a strip from the window's own background, so it can replace those pixels as a whole.
-bool PlaceStrip(std::unique_ptr<Bitmap>& strip,int page,int left,int top,int width,int height) {
-    auto back=Skin(PlaceBackground(page));if(!back || back->width<left+width || back->height<top+height)return false;
-    if(!strip)strip=std::make_unique<Bitmap>(width,height);
-    if(!strip->pixels)return false;
-    GdiFlush();for(int y=0;y<height;++y)memcpy(strip->pixels+y*width,back->pixels+(top+y)*back->width+left,width*4);
+std::unique_ptr<Bitmap> placePanel;
+// Lengthens the footer with its own pixels: footer rows repeat, then comes the original bottom edge.
+// Without a place only that edge is put back and the added rows are cleared again.
+bool PlaceFooter(int page,bool shown) {
+    auto back=Skin(PlaceBackground(page));
+    if(!back || back->width!=PlaceWidth || back->height!=PlaceArtHeight[page])return false;
+    if(!placePanel)placePanel=std::make_unique<Bitmap>(PlaceWidth,PlaceHeight);
+    if(!placePanel->pixels)return false;
+    int footer=back->height-14,edge=back->height-PlaceEdge;
+    GdiFlush();for(int y=0;y<PlaceHeight;++y) {
+        auto out=placePanel->pixels+y*PlaceWidth;int row=shown?y<PlaceExtra?footer+y%6:edge+y-PlaceExtra:y<PlaceEdge?edge+y:-1;
+        if(row<0)std::fill(out,out+PlaceWidth,0);else memcpy(out,back->pixels+row*PlaceWidth,PlaceWidth*4);
+    }
     return true;
 }
-void SealStrip(Bitmap& strip){GdiFlush();for(int i=0;i<strip.width*strip.height;++i)strip.pixels[i]|=0xFF000000;}
-std::unique_ptr<Bitmap> placeLine;
-bool PaintPlaceLine(int page) {
-    if(!PlaceStrip(placeLine,page,PlaceLeft,PlaceTop,PlaceWidth,PlaceHeight))return false;
-    const auto& p=botView.profile;auto text=MapWithId(p.mapName,p.map);
-    if(p.flags&MapleProtocol::PlaceOtherChannel)text=ChannelText(p.channel)+L" "+text;
-    HDC dc=placeLine->dc;bool fits=TextWidth(dc,text)<=PlaceWidth;
-    Write(dc,{0,0,PlaceWidth,PlaceHeight},text,Palette::Heading,false,(fits?DT_RIGHT:DT_LEFT|DT_END_ELLIPSIS)|DT_SINGLELINE|DT_VCENTER|DT_NOPREFIX);
-    SealStrip(*placeLine);return true;
+// The first table row of the window, stretched: the pink label without its word and the value cell.
+void PlaceCell(const RECT& to,bool label) {
+    auto back=Skin(PlaceBackground(0));if(!back)return;
+    int left=label?104:155,right=label?152:266,flat=label?107:158,cap=3,width=to.right-to.left;
+    GdiFlush();for(int y=0;y<to.bottom-to.top;++y)for(int x=0;x<width;++x) {
+        int from=x<cap?left+x:x>=width-cap?right-(width-1-x):label?flat:flat+(x-cap)%100;
+        placePanel->pixels[(to.top+y)*PlaceWidth+to.left+x]=back->pixels[(76+y)*back->width+from];
+    }
 }
-bool PaintPlaceButton(int page) {
-    if(botView.profile.flags&MapleProtocol::PlaceSelf)return false;
-    if(!PlaceStrip(placeButton.image,page,PlaceButtonLeft,PlaceButtonTop(page),PlaceButtonWidth,PlaceButtonHeight))return false;
+// "Street - map" becomes two lines, so that neither has to be cut off.
+std::pair<std::wstring,std::wstring> PlaceNames(const std::wstring& name) {
+    for(const wchar_t* mark:{L" \x2013 ",L" - "}){auto at=name.find(mark);if(at!=std::wstring::npos)return {name.substr(0,at),name.substr(at+3)};}
+    return {L"",name};
+}
+bool PaintPlace(int page) {
+    if(!PlaceFooter(page,true))return false;
+    const auto& p=botView.profile;bool self=(p.flags&MapleProtocol::PlaceSelf)!=0;auto names=PlaceNames(p.mapName);
+    std::vector<unsigned char> shape(size_t(PlaceWidth)*PlaceHeight);
+    for(size_t i=0;i<shape.size();++i)shape[i]=static_cast<unsigned char>(placePanel->pixels[i]>>24);
+    RECT street=self?PlaceStreetWide:PlaceStreet;PlaceCell(PlaceLabel,true);PlaceCell(street,false);PlaceCell(PlaceName,false);
+    HDC dc=placePanel->dc;auto inner=[](RECT r){r.left+=4;r.right-=2;return r;};
+    Outlined(dc,PlaceLabel,Text(L"bvPlace"),RGB(255,255,255),RGB(153,51,102));
+    auto channel=ChannelText(p.channel),where=names.first.empty()?channel:channel+L" "+names.first;RECT box=inner(street);
+    if(TextWidth(dc,where)>box.right-box.left)where=channel;
+    Write(dc,box,where,(p.flags&MapleProtocol::PlaceOtherChannel)?Palette::Amber:Palette::Ink);
+    // The id is the only part that may be left out: the name itself is always complete.
+    auto text=MapWithId(names.second,p.map);box=inner(PlaceName);
+    if(TextWidth(dc,text)>box.right-box.left)text=names.second;
+    Write(dc,box,text,Palette::Ink);
     placeButton.buttons.clear();
-    ButtonAt(placeButton,placeButton.image->dc,PlaceButtonId,{0,0,PlaceButtonWidth,PlaceButtonHeight},L"bvWarp",(botView.profile.flags&MapleProtocol::PlaceWarpable)!=0);
-    SealStrip(*placeButton.image);return true;
+    if(!self) {
+        if(!placeButton.image)placeButton.image=std::make_unique<Bitmap>(PlaceWidth,PlaceHeight);
+        if(!placeButton.image->pixels)return false;
+        GdiFlush();std::fill(placeButton.image->pixels,placeButton.image->pixels+PlaceWidth*PlaceHeight,0);
+        memcpy(placeButton.image->pixels,placePanel->pixels,size_t(PlaceWidth)*PlaceHeight*4);
+        ButtonAt(placeButton,placeButton.image->dc,PlaceButtonId,PlaceButton,L"bvWarp",(p.flags&MapleProtocol::PlaceWarpable)!=0);
+        GdiFlush();memcpy(placePanel->pixels,placeButton.image->pixels,size_t(PlaceWidth)*PlaceHeight*4);
+    }
+    GdiFlush();for(size_t i=0;i<shape.size();++i)placePanel->pixels[i]=(placePanel->pixels[i]&0xFFFFFF)|(DWORD(shape[i])<<24);
+    return true;
 }
 void __fastcall UserInfoDraw(void* self,void*,RECT* rect) {
-    userInfoDraw(self,rect);if(!PlaceShown(self))return;
+    userInfoDraw(self,rect);
     void* layer=*reinterpret_cast<void**>(static_cast<char*>(self)+0x18);if(!layer)return;
-    int page=UserInfoField(self,0x660);VARIANT index{};index.vt=VT_I4;void* canvas=nullptr;
+    int page=PlacePage(self);VARIANT index{};index.vt=VT_I4;void* canvas=nullptr;
     if(SUCCEEDED(Method<GetCanvas>(layer,0x100)(layer,index,&canvas)) && canvas) {
-        if(PaintPlaceLine(page))UploadAt(canvas,*placeLine,PlaceLeft,PlaceTop);
-        if(PaintPlaceButton(page))UploadAt(canvas,*placeButton.image,PlaceButtonLeft,PlaceButtonTop(page));
+        if(PlaceShown(self)?PaintPlace(page):PlaceFooter(page,false))UploadAt(canvas,*placePanel,0,PlaceTop(page));
         Method<Release>(canvas,8)(canvas);
     }
 }
 bool OnPlaceButton(void* self,int x,int y) {
     if(!PlaceShown(self) || (botView.profile.flags&(MapleProtocol::PlaceSelf|MapleProtocol::PlaceWarpable))!=MapleProtocol::PlaceWarpable)return false;
-    int top=PlaceButtonTop(UserInfoField(self,0x660));
-    return x>=PlaceButtonLeft && x<PlaceButtonLeft+PlaceButtonWidth && y>=top && y<top+PlaceButtonHeight;
+    POINT p{x,y-PlaceTop(PlacePage(self))};return PtInRect(&PlaceButton,p)!=0;
 }
 // The native body is one drag handle (1); over the button the press must reach the window (2).
 int __fastcall UserInfoHit(void* self,void*,int x,int y,void** control) {
+    if(!PlaceShown(self) && y>=PlaceArtHeight[PlacePage(self)]){if(control)*control=nullptr;return 0;} // nothing is drawn there
     int hit=userInfoHit(self,x,y,control);
     return hit==1 && OnPlaceButton(self,x,y)?2:hit;
 }
@@ -449,7 +485,11 @@ bool InstallUserInfo() {
         {UserInfoMethods+11*4,0x00901185,pointer(reinterpret_cast<void*>(UserInfoDraw))},
         {UserInfoInput+2*4,0x00424443,pointer(reinterpret_cast<void*>(UserInfoMouse))},
         {UserInfoInput+3*4,0x00903827,pointer(reinterpret_cast<void*>(UserInfoMouseMove))},
-        {UserInfoInput+5*4,0x008FF595,pointer(reinterpret_cast<void*>(UserInfoMouseEnter))}};
+        {UserInfoInput+5*4,0x008FF595,pointer(reinterpret_cast<void*>(UserInfoMouseEnter))},
+        {PlacePageHeight[0],DWORD(NativePageHeight[0]),DWORD(PlaceArtHeight[0]+PlaceExtra)},
+        {PlacePageHeight[1],DWORD(NativePageHeight[1]),DWORD(PlaceArtHeight[1]+PlaceExtra)},
+        {PlacePageHeight[2],DWORD(NativePageHeight[2]),DWORD(PlaceArtHeight[2]+PlaceExtra)},
+        {PlacePageHeight[3],DWORD(NativePageHeight[3]),DWORD(PlaceArtHeight[3]+PlaceExtra)}};
     if(*reinterpret_cast<BYTE*>(UserInfoSetCall)!=0xE8 || *reinterpret_cast<BYTE*>(UserInfoLookCall)!=0xE8)return false;
     for(const auto& p:patches)if(*reinterpret_cast<DWORD*>(p.address)!=p.expected)return false;
     for(const auto& p:patches) {
